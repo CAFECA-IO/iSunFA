@@ -1,3 +1,4 @@
+import { API_ERRORS } from "@/lib/utils/error_dictionary";
 import { jsonOk, jsonFail } from "@/lib/utils/response";
 import { ApiCode } from "@/lib/utils/status";
 
@@ -10,14 +11,14 @@ export async function POST(request: Request) {
   const STORAGE_DOMAIN = process.env.STORAGE_DOMAIN;
 
   if (!STORAGE_DOMAIN) {
-    return jsonFail(ApiCode.INTERNAL_SERVER_ERROR, "STORAGE_DOMAIN is not defined");
+    return jsonFail(API_ERRORS.IN_STORAGE_DOMAIN_IS_NOT_DEFINED);
   }
 
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File;
     if (!file) {
-      return jsonFail(ApiCode.VALIDATION_ERROR, "No file uploaded");
+      return jsonFail(API_ERRORS.VA_NO_FILE_UPLOADED);
     }
 
     const newFormData = new FormData();
@@ -27,8 +28,13 @@ export async function POST(request: Request) {
 
     // Info: (20260226 - Julian) 僅保留必要的 headers 轉發，避免干擾 fetch 的 Content-Type 處理
     const newHeaders = new Headers();
-    const headersToForward = ['authorization', 'cookie', 'user-agent', 'accept'];
-    headersToForward.forEach(h => {
+    const headersToForward = [
+      "authorization",
+      "cookie",
+      "user-agent",
+      "accept",
+    ];
+    headersToForward.forEach((h) => {
       const val = request.headers.get(h);
       if (val) newHeaders.set(h, val);
     });
@@ -48,8 +54,14 @@ export async function POST(request: Request) {
       let data;
       try {
         data = JSON.parse(responseBody);
-        // Info: (20260226 - Julian) Normalize if already an IApiResponse to avoid double-wrapping
-        if (data && typeof data === 'object' && 'success' in data && 'payload' in data) {
+
+        // Info: (20260318 - Julian) 如果回傳格式是 IApiResponse，則直接回傳 payload，避免雙重包裝
+        if (
+          data &&
+          typeof data === "object" &&
+          "success" in data &&
+          "payload" in data
+        ) {
           return jsonOk(data.payload, data.message);
         }
       } catch (e) {
@@ -58,7 +70,7 @@ export async function POST(request: Request) {
       }
       return jsonOk(data);
     } else {
-      let errorMessage = "Storage Error";
+      let errorMessage = "Unknown error";
       let code = ApiCode.INTERNAL_SERVER_ERROR;
       try {
         const errorData = JSON.parse(responseBody);
@@ -69,11 +81,23 @@ export async function POST(request: Request) {
       } catch (e) {
         console.error(`[API] Proxy /file POST error:`, e);
       }
-      
-      return jsonFail(code, errorMessage, { status: response.status });
+      return jsonFail(
+        {
+          code: "IS000099",
+          message: String(errorMessage).slice(0, 30),
+          status: code,
+        },
+        { status: response.status },
+      );
     }
   } catch (error) {
     console.error(`[API] Proxy /file/ POST error:`, error);
-    return jsonFail(ApiCode.INTERNAL_SERVER_ERROR, `Internal Server Error: ${error instanceof Error ? error.message : String(error)}`);
+    return jsonFail({
+      code: "IN000099",
+      message: String(
+        `Internal Server Error: ${error instanceof Error ? error.message : String(error)}`,
+      ).slice(0, 30),
+      status: ApiCode.INTERNAL_SERVER_ERROR,
+    });
   }
 }

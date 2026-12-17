@@ -1,0 +1,152 @@
+export const common = {
+  retry: "再試行",
+  view: "ビュー",
+  regenerate: "再生成",
+  ai_notes: {
+    empty: "AI分析の備考なし",
+    base_info: "基本情報分析",
+    entry: "勘定科目仕訳分析",
+    ai_dynamic_extraction: "AI 動的抽出",
+    esg_suspense_warning:
+      "🚨 懸案事項：炭素排出係数マスターが不足しているため、計算を凍結しました。",
+  },
+  search: "検索",
+  batch_download: "一括ダウンロード",
+  download: "ダウンロード",
+  downloading: "ダウンロード中...",
+  uploading: "アップロード中...",
+  upload_image: "画像をアップロード",
+  zipping: "圧縮中...",
+  start_date: "開始日",
+  end_date: "終了日",
+  error: {
+    download_failed: "ダウンロードに失敗しました",
+    // Info: (20260807 - Emily) 空白の出力は空白だと言えなければならない
+    pdf_blank_output:
+      "PDF の内容が空白のため、ダウンロードを中止しました。レポートが長すぎてブラウザが一度に描画できません。内容を短くするか、分割して書き出してください。",
+    // Info: (20260811 - Luphia) フォント不足は再試行では直らない —— 運用側でのインストールが唯一の解
+    pdf_font_unavailable:
+      "印刷サーバーに日本語・中国語フォントが未インストールのため、文字が豆腐になる出力を避けて中止しました。再試行しても変わりません。運用担当に CJK フォントの追加を依頼してください。",
+    // Info: (20260903 - Emily) 内容のレッドラインはシステム障害ではない:再試行しても変わらない
+    pdf_framework_claim:
+      "報告書の紙面に「当社は {{name}} に準拠している」といった主体レベルの適合宣言があるため、書き出しを中止しました。PDF は一度出力するとシステムの外に出てしまいます。その一文を削除してから書き出してください（文書構成についての記述は対象外です）。",
+    pdf_download_needs_preview:
+      "ダウンロードの前に「PDF プレビュー」に切り替えてください —— PDF の内容はプレビューと同じです(目次とページ番号が付きます)",
+    default: "システムエラーが発生しました。もう一度お試しください。",
+  },
+  refresh: "再読み込み",
+  actions: "操作",
+  note: "備考",
+  optional_in_parentheses: "オプション",
+  date: "日付",
+  status: "ステータス",
+  origin: "出発地",
+  destination: "目的地",
+  weight: "重量",
+  type: "タイプ",
+  multiple_items: "複数項目",
+  load: "読み込み",
+  no_data: "データなし",
+  unknown: "不明",
+  cancel_edit_title: "編集をキャンセルしますか？",
+  cancel_edit_message:
+    "編集をキャンセルしてもよろしいですか？データは元の状態に戻ります。",
+  loading: "読み込み中...",
+  processing: "処理中...",
+  save: "保存",
+  confirm: "確認",
+  update: "更新",
+  detail: "詳細",
+  verify_all: "一括確認",
+  verify_all_confirm_title: "一括確認しますか？",
+  verify_all_confirm_desc:
+    "これにより、すべての未確認項目が確認済みとしてマークされます。",
+  verify_all_success_count: "正常に {{count}} 件のデータを確認しました。",
+  verify_all_no_data: "現在確認すべきデータはありません！",
+  cancel: "キャンセル",
+  notification: "システム通知",
+  ok: "確認",
+  close: "閉じる",
+  restore: "元に戻す",
+  restore_confirm_desc: "これにより、データがゴミ箱から復元されます",
+  delete: "削除",
+  delete_confirm_desc: "これにより、データがゴミ箱に移動されます",
+  status_deleted: "削除済み",
+  coming_soon_message: "まもなく登場",
+  all: "すべて",
+  agree: "同意",
+  filter: "フィルター",
+  clear_filters: "すべてのフィルターをクリア",
+  pagination: {
+    prev: "前へ",
+    next: "次へ",
+    page_info: "{{current}} / {{total}} ページ",
+  },
+  testing_env_banner: {
+    message:
+      "⚠️ この環境は開発およびデモ用のテスト環境です。データは定期的にクリアされます。本番環境としては使用しないでください。本番環境はこちらへ ",
+  },
+  ai_confidence: {
+    title: "AI 信頼度",
+    note: "AI 備考",
+    no_note: "AI 備考なし",
+    note_title: "AI 解析備考",
+  },
+  ai: {
+    pending: "少々お待ちください、AIが処理中です...",
+    processing: "AI 処理中...",
+    failed: "AI 処理失敗",
+  },
+  sort: {
+    date_aria: "日付の並べ替えを切り替える",
+    newest: "新しい順",
+    oldest: "古い順",
+  },
+  share: "共有",
+  other: "その他",
+  pdf_tool: "PDF ツール",
+  please_login: "ログインしてください",
+  success: "成功",
+  mobile_view: "モバイル表示",
+  report_layout: {
+    brand: "iSunFAスマート炭素会計",
+    footer_note:
+      "このレポートはAI技術によって生成され、iSunFAスマート炭素会計によって提供されています • ",
+  },
+  export_settings: {
+    title_voucher: "伝票のエクスポート",
+    title_esg: "ESG 記録のエクスポート",
+    desc_voucher:
+      "選択した期間内のすべての伝票と勘定科目の仕訳データをまとめ、標準的な CSV 形式のファイルでエクスポートします。これにより、Excel での編集やバックアップ保存が容易になります。",
+    desc_esg:
+      "選択した期間内のすべての ESG 炭素量調査記録をまとめ、標準的な CSV 形式のファイルでエクスポートします。これにより、Excel での分析やバックアップ保存が容易になります。",
+    select_range: "エクスポート期間の選択",
+    include_unverified_voucher: "「未照合」の伝票を含める",
+    include_unverified_esg: "「未照合」の ESG 記録を含める",
+    stat_title_voucher: "エクスポート予定の伝票数",
+    stat_title_esg: "エクスポート予定の記録数",
+    unit_voucher: "枚",
+    unit_esg: "件",
+    exporting: "エクスポート中...",
+    start_export: "エクスポート開始",
+    failed_voucher:
+      "伝票のエクスポートに失敗しました。時間をおいてもう一度お試しください。",
+    failed_esg:
+      "ESG 記録のエクスポートに失敗しました。時間をおいてもう一度お試しください。",
+    title_ledger: "総勘定元帳のエクスポート",
+    desc_ledger:
+      "現在の絞り込み条件での元帳明細と残高をまとめ、標準的な CSV 形式のファイルでエクスポートします。これにより、Excel での分析やバックアップ保存が容易になります。",
+    stat_title_ledger: "エクスポート予定の件数",
+    unit_ledger: "件",
+    failed_ledger:
+      "総勘定元帳のエクスポートに失敗しました。時間をおいてもう一度お試しください。",
+  },
+  qr_code: "QRコード",
+  done: "完了",
+  back: "戻る",
+  next: "次へ",
+  all_solutions: "すべてのソリューション",
+  all_status: "すべてのステータス",
+  reset: "リセット",
+  system_admin: "システム管理者",
+};

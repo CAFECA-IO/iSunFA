@@ -1,10 +1,10 @@
-import React from "react";
+import { FC } from "react";
 import { useTranslation } from "@/i18n/i18n_context";
 import { useCalculatorCtx } from "@/contexts/calculator_context";
 import { MAX_MEAL_ALLOWANCE } from "@/constants/salary_calculator";
 import AmountInput from "@/components/salary_calculator/amount_input";
 
-const BasePayForm: React.FC = () => {
+const BasePayForm: FC = () => {
   const { t } = useTranslation();
   const {
     baseSalary,
@@ -51,7 +51,7 @@ const BasePayForm: React.FC = () => {
           value={otherAllowanceWithoutTax}
           setValue={setOtherAllowanceWithoutTax}
         />
-        <p className="text-xs font-medium text-gray-500 pl-1">
+        <p className="pl-1 text-xs font-medium text-gray-500">
           {t("calculator.base_pay_form.additional_information")}
         </p>
       </div>

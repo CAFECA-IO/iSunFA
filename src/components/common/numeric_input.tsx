@@ -1,29 +1,41 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { numberWithCommas } from '@/lib/utils/common';
-// import BigNumberjs from 'bignumber.js';
+import {
+  useState,
+  useEffect,
+  InputHTMLAttributes,
+  Dispatch,
+  SetStateAction,
+  ChangeEvent,
+  FC,
+  ClipboardEvent,
+  KeyboardEvent,
+  WheelEvent,
+} from "react";
+
+import { numberWithCommas } from "@/lib/utils/common";
+import { MoneyUtil } from "@/lib/utils/money";
 
 const KEYBOARD_EVENT_CODE = {
-  ENTER: 'Enter',
-  TAB: 'Tab',
-  BACKSPACE: 'Backspace',
-  DELETE: 'Delete',
-  ARROW_LEFT: 'ArrowLeft',
-  ARROW_RIGHT: 'ArrowRight',
-  PERIOD: 'Period',
+  ENTER: "Enter",
+  TAB: "Tab",
+  BACKSPACE: "Backspace",
+  DELETE: "Delete",
+  ARROW_LEFT: "ArrowLeft",
+  ARROW_RIGHT: "ArrowRight",
+  PERIOD: "Period",
 };
 
-interface INumericInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
+interface INumericInputProps extends InputHTMLAttributes<HTMLInputElement> {
   value: number | string;
   setValue?:
-    | React.Dispatch<React.SetStateAction<number>>
-    | React.Dispatch<React.SetStateAction<string>>;
+    | Dispatch<SetStateAction<number>>
+    | Dispatch<SetStateAction<string>>;
   isDecimal?: boolean;
   hasComma?: boolean; // Info: (20240722 - Liz) 新增逗號顯示
   triggerWhenChanged?:
-    | ((value: number, e: React.ChangeEvent<HTMLInputElement>) => void)
-    | ((value: string, e: React.ChangeEvent<HTMLInputElement>) => void);
+    | ((value: number, e: ChangeEvent<HTMLInputElement>) => void)
+    | ((value: string, e: ChangeEvent<HTMLInputElement>) => void);
   // Info: (20250811 - Shirley) 新增參數決定使用字串或數字模式
   useStringValue?: boolean;
 }
@@ -31,47 +43,49 @@ interface INumericInputProps extends React.InputHTMLAttributes<HTMLInputElement>
 const formatDisplayValue = (
   value: string | number,
   isDecimal: boolean | undefined,
-  hasComma: boolean | undefined
+  hasComma: boolean | undefined,
 ) => {
   let stringValue = value.toString();
 
   if (!isDecimal) {
     const intValue = parseInt(stringValue, 10);
-    stringValue = Number.isNaN(intValue) ? '0' : intValue.toString();
+    stringValue = Number.isNaN(intValue) ? "0" : intValue.toString();
   }
   // Info: (20250319 - Anna) 小數時，只對整數部分加逗號
   if (hasComma) {
-    const [integerPart, decimalPart] = stringValue.split('.');
+    const [integerPart, decimalPart] = stringValue.split(".");
     const formattedInteger = numberWithCommas(integerPart);
-    return decimalPart !== undefined ? `${formattedInteger}.${decimalPart}` : formattedInteger;
+    return decimalPart !== undefined
+      ? `${formattedInteger}.${decimalPart}`
+      : formattedInteger;
   }
 
   return stringValue;
 };
 
-const NumericInput: React.FC<INumericInputProps> = ({
+const NumericInput: FC<INumericInputProps> = ({
   value,
-  setValue,
-  isDecimal,
-  hasComma,
-  triggerWhenChanged,
+  setValue = undefined,
+  isDecimal = false,
+  hasComma = false,
+  triggerWhenChanged = undefined,
   useStringValue = false,
   ...props
 }) => {
   // Info: (20250319 - Anna) displayValue 是顯示在 input 上的顯示值
   const [displayValue, setDisplayValue] = useState<string>(
-    formatDisplayValue(value, isDecimal, hasComma)
+    formatDisplayValue(value, isDecimal, hasComma),
   );
 
   // Info: (20240723 - Liz) dbValue 是存入 DB 的儲存值
   const [dbValue, setDbValue] = useState<number | string>(
     useStringValue
-      ? typeof value === 'string'
+      ? typeof value === "string"
         ? value
         : value.toString()
-      : typeof value === 'number'
+      : typeof value === "number"
         ? value
-        : parseFloat(value.toString()) || 0
+        : parseFloat(value.toString()) || 0,
   );
 
   useEffect(() => {
@@ -81,44 +95,47 @@ const NumericInput: React.FC<INumericInputProps> = ({
   useEffect(() => {
     if (setValue) {
       if (useStringValue) {
-        (setValue as React.Dispatch<React.SetStateAction<string>>)(dbValue.toString());
+        (setValue as Dispatch<SetStateAction<string>>)(dbValue.toString());
       } else {
-        (setValue as React.Dispatch<React.SetStateAction<number>>)(
-          typeof dbValue === 'number' ? dbValue : parseFloat(dbValue.toString()) || 0
+        (setValue as Dispatch<SetStateAction<number>>)(
+          typeof dbValue === "number"
+            ? dbValue
+            : MoneyUtil.toDecimal(dbValue).toNumber(),
         );
       }
     }
   }, [dbValue, setValue, useStringValue]);
 
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const inputValue = event.target.value;
 
     // Info: (20250709 - Julian) 取得最大值和最小值，沒有則為 undefined
-    const maximum = props.max && typeof props.max === 'number' ? props.max : undefined;
-    const minimum = props.min && typeof props.min === 'number' ? props.min : undefined;
+    const maximum =
+      props.max && typeof props.max === "number" ? props.max : undefined;
+    const minimum =
+      props.min && typeof props.min === "number" ? props.min : undefined;
 
-    // Info: (20250709 - Julian) 移除逗號後轉為數字
-    const inputValueNum = parseFloat(inputValue.replace(/,/g, ''));
+    // Info: (20260514 - Tzuhan) 移除逗號
+    const inputDec = MoneyUtil.toDecimal(inputValue.replace(/,/g, ""));
 
-    // Info: (20250709 - Julian) 限制輸入的值在最大值和最小值之間
-    const availableValue =
-      maximum && inputValueNum > maximum
-        ? maximum
-        : minimum && inputValueNum < minimum
-          ? minimum
-          : inputValueNum;
+    // Info: (20260514 - Tzuhan) 限制輸入的值在最大值和最小值之間
+    let availableValueStr = inputDec.toString();
+    if (maximum !== undefined && inputDec.greaterThan(maximum)) {
+      availableValueStr = maximum.toString();
+    } else if (minimum !== undefined && inputDec.lessThan(minimum)) {
+      availableValueStr = minimum.toString();
+    }
 
     // Info: (20240723 - Liz) 整理輸入的值
     const sanitizedValue =
-      availableValue
-        .toString()
-        .replace(/^0+(\d)/, '$1') // Info: (20250319 - Anna) 避免 01，但允許 0.1
-        .replace(/[^0-9.]/g, '') // Info: (20250319 - Anna) 移除非數字和小數點字符
-        .replace(/(\..*)\./g, '$1') || '0'; // Info: (20250319 - Anna) 只允許一個小數點
+      availableValueStr
+        .replace(/^0+(\d)/, "$1") // Info: (20250319 - Anna) 避免 01，但允許 0.1
+        .replace(/[^0-9.]/g, "") // Info: (20250319 - Anna) 移除非數字和小數點字符
+        .replace(/(\..*)\./g, "$1") || "0"; // Info: (20250319 - Anna) 只允許一個小數點
 
     // Info: (20250319 - Anna) 允許輸入 `.`，但顯示 `0.`
-    if (sanitizedValue === '.') {
-      setDisplayValue('0.');
+    if (sanitizedValue === ".") {
+      setDisplayValue("0.");
       return;
     }
 
@@ -135,7 +152,11 @@ const NumericInput: React.FC<INumericInputProps> = ({
     const validNumericValue = sanitizedValue;
 
     // Info: (20240723 - Liz) 根據 isDecimal 和 hasComma 的值來決定顯示值的格式
-    const formattedDisplayValue = formatDisplayValue(sanitizedValue, isDecimal, hasComma);
+    const formattedDisplayValue = formatDisplayValue(
+      sanitizedValue,
+      isDecimal,
+      hasComma,
+    );
 
     // Info: (20240723 - Liz) 更新儲存值
     if (useStringValue) {
@@ -151,33 +172,38 @@ const NumericInput: React.FC<INumericInputProps> = ({
 
     if (triggerWhenChanged) {
       if (useStringValue) {
-        (triggerWhenChanged as (value: string, e: React.ChangeEvent<HTMLInputElement>) => void)(
-          validNumericValue.toString(),
-          event
-        );
+        (
+          triggerWhenChanged as (
+            value: string,
+            e: ChangeEvent<HTMLInputElement>,
+          ) => void
+        )(validNumericValue.toString(), event);
       } else {
-        // Info: (20250319 - Anna) BigNumber ➝ number：callback 傳原生數字
-        (triggerWhenChanged as (value: number, e: React.ChangeEvent<HTMLInputElement>) => void)(
-          // validNumericValue.toNumber(),
-          parseFloat(validNumericValue),
-          event
-        );
+        // Info: (20260514 - Tzuhan) Decimal ➝ number：callback 傳原生數字
+        (
+          triggerWhenChanged as (
+            value: number,
+            e: ChangeEvent<HTMLInputElement>,
+          ) => void
+        )(MoneyUtil.toDecimal(validNumericValue).toNumber(), event);
       }
     }
   };
 
-  const handlePaste = (event: React.ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
     event.preventDefault();
 
-    const pasteData = event.clipboardData.getData('text');
+    const pasteData = event.clipboardData.getData("text");
     const cleanedValue = pasteData
-      .replace(/[^\d.]/g, '') // Info: (20250603 - Anna) 僅保留數字與小數點
-      .replace(/(\..*)\./g, '$1'); // Info: (20250603 - Anna) 僅允許一個小數點
+      .replace(/[^\d.]/g, "") // Info: (20250603 - Anna) 僅保留數字與小數點
+      .replace(/(\..*)\./g, "$1"); // Info: (20250603 - Anna) 僅允許一個小數點
 
     const target = event.target as HTMLInputElement;
 
     // Info: (20250603 - Anna) 將處理過的值送到 handleChange
-    handleChange({ target: { value: cleanedValue } } as React.ChangeEvent<HTMLInputElement>);
+    handleChange({
+      target: { value: cleanedValue },
+    } as ChangeEvent<HTMLInputElement>);
 
     // Info: (20250603 - Anna) 將游標移到最後
     requestAnimationFrame(() => {
@@ -187,9 +213,9 @@ const NumericInput: React.FC<INumericInputProps> = ({
   };
 
   // Info: (20250306 - Julian) 處理在中文輸入法下，填入數字的情況
-  function convertInput(event: React.KeyboardEvent<HTMLInputElement>) {
+  function convertInput(event: KeyboardEvent<HTMLInputElement>) {
     // Info: (20250603 - Anna)  忽略 Ctrl/Cmd + V（貼上）
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "v") {
       return;
     }
 
@@ -207,7 +233,7 @@ const NumericInput: React.FC<INumericInputProps> = ({
     event.preventDefault(); // Info: (20250306 - Julian) 阻止預設事件
 
     let temp = displayValue; // Info: (20250306 - Julian) 取得目前顯示值
-    let code = ''; // Info: (20250306 - Julian) 按鍵 code
+    let code = ""; // Info: (20250306 - Julian) 按鍵 code
 
     const input = event.currentTarget; // Info: (20250306 - Julian) 取得 input 元件
     const cursorPos = input.selectionStart ?? displayValue.length; // Info: (20250306 - Julian) 取得當前游標位置
@@ -217,13 +243,13 @@ const NumericInput: React.FC<INumericInputProps> = ({
 
     // Info: (20250306 - Julian) 如果按下的是數字鍵
     if (regex.test(event.code)) {
-      code = event.code.replace(/\D/g, ''); // Info: (20250321 - Julian) 取得數字 (去掉前面的字符)
+      code = event.code.replace(/\D/g, ""); // Info: (20250321 - Julian) 取得數字 (去掉前面的字符)
       // Info: (20250319 - Anna) 允許輸入小數點，但只能輸入一次
     } else if (
-      (event.key === '.' || event.code === KEYBOARD_EVENT_CODE.PERIOD) &&
-      !displayValue.includes('.')
+      (event.key === "." || event.code === KEYBOARD_EVENT_CODE.PERIOD) &&
+      !displayValue.includes(".")
     ) {
-      code = '.';
+      code = ".";
     }
 
     // Info: (20250306 - Julian) 插入數字
@@ -231,27 +257,29 @@ const NumericInput: React.FC<INumericInputProps> = ({
       temp = temp.slice(0, cursorPos) + code + temp.slice(cursorPos);
 
       // Info: (20250306 - Julian) 變更顯示值
-      handleChange({ target: { value: temp } } as React.ChangeEvent<HTMLInputElement>);
+      handleChange({
+        target: { value: temp },
+      } as ChangeEvent<HTMLInputElement>);
     }
   }
 
   // Info: (20250319 - Anna) 處理 displayValue 為空的情況
   const handleBlur = () => {
     if (!displayValue) {
-      setDisplayValue('0');
-      setDbValue(useStringValue ? '0' : 0);
+      setDisplayValue("0");
+      setDbValue(useStringValue ? "0" : 0);
     }
   };
 
   // Info: (20240710 - Julian) 當 input focus 時，如果值為 0，則清空
   const handleFocus = () => {
-    if (displayValue === '0') {
-      setDisplayValue('');
+    if (displayValue === "0") {
+      setDisplayValue("");
     }
   };
 
   // Info: (20240710 - Julian) 禁止滾輪改變數值
-  const handleWheel = (e: React.WheelEvent<HTMLInputElement>) => {
+  const handleWheel = (e: WheelEvent<HTMLInputElement>) => {
     e.currentTarget.blur();
   };
 

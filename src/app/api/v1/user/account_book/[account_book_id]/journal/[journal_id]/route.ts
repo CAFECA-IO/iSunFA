@@ -1,0 +1,281 @@
+import { API_ERRORS } from "@/lib/utils/error_dictionary";
+import { NextRequest } from "next/server";
+import { jsonOk, jsonFail } from "@/lib/utils/response";
+import { webAuthnRepo } from "@/repositories/webauthn.repo";
+import { accountBookRepo } from "@/repositories/account_book.repo";
+import { journalRepo } from "@/repositories/journal.repo";
+import { voucherRepo } from "@/repositories/voucher.repo";
+import { esgRepo } from "@/repositories/esg.repo";
+import { auditLogRepo } from "@/repositories/audit_log.repo";
+import { getIdentityFromDeWT } from "@/lib/auth/dewt";
+import { AIAnalysisStatus } from "@/constants/ai_analysis_status";
+import { ORDER_STATUS, ORDER_TYPE } from "@/constants/status";
+import { paymentRepo } from "@/repositories/payment.repo";
+import { CURRENCY_UNIT } from "@/constants/price";
+import { AuditLogAction, AuditLogDataType } from "@/constants/audit_log";
+import { ANALYSIS_CATEGORY } from "@/constants/analysis";
+/**
+ * Info: (20260304 - Julian) 取得日記帳
+ * GET /api/v1/user/account_book/:account_book_id/journal/:journal_id
+ */
+export async function GET(
+  request: NextRequest,
+  {
+    params,
+  }: { params: Promise<{ account_book_id: string; journal_id: string }> },
+) {
+  try {
+    // Info: (20260304 - Julian) Verify Token & Get User
+    const authHeader = request.headers.get("Authorization");
+    const sessionUser = await getIdentityFromDeWT(authHeader);
+
+    if (!sessionUser) {
+      console.error("User not found");
+      return jsonFail(API_ERRORS.NF_USER);
+    }
+
+    // Info: (20260309 - Julian) 取得帳簿
+    const { account_book_id: accountBookId } = await params;
+    const accountBook = await accountBookRepo.getAccountBookById(accountBookId);
+
+    if (!accountBook) {
+      console.error("Accountbook not found");
+      return jsonFail(API_ERRORS.NF_ACCOUNT_BOOK);
+    }
+
+    // Info: (20260309 - Julian) 取得日記帳
+    const { journal_id: journalId } = await params;
+    if (!journalId) {
+      console.error("Missing journalId");
+      return jsonFail(API_ERRORS.VL_INVALID_ID);
+    }
+
+    const journal = await journalRepo.getJournalById(journalId);
+
+    if (!journal) {
+      console.error("Journal not found");
+      return jsonFail(API_ERRORS.NF_JOURNAL);
+    }
+
+    return jsonOk(journal);
+  } catch (error) {
+    console.error("Get journal failed", error);
+    return jsonFail(API_ERRORS.IS_DB_FAILED);
+  }
+}
+
+/**
+ * Info: (20260304 - Julian) 編輯日記帳
+ * PUT /api/v1/user/account_book/:account_book_id/journal/:journal_id
+ */
+export async function PUT(
+  request: NextRequest,
+  {
+    params,
+  }: { params: Promise<{ account_book_id: string; journal_id: string }> },
+) {
+  try {
+    // Info: (20260304 - Julian) Verify Token & Get User
+    const authHeader = request.headers.get("Authorization");
+    const sessionUser = await getIdentityFromDeWT(authHeader);
+
+    if (!sessionUser) {
+      console.error("User not found");
+      return jsonFail(API_ERRORS.NF_USER);
+    }
+
+    // Info: (20260306 - Julian) 驗證更新人員
+    const updater = await webAuthnRepo.findUserByAddress(sessionUser.address);
+
+    if (!updater) {
+      console.error("Updater not found");
+      return jsonFail(API_ERRORS.NF_USER);
+    }
+
+    // Info: (20260309 - Julian) 取得帳簿
+    const { account_book_id: accountBookId } = await params;
+    const accountBook = await accountBookRepo.getAccountBookById(accountBookId);
+
+    if (!accountBook) {
+      console.error("Accountbook not found");
+      return jsonFail(API_ERRORS.NF_ACCOUNT_BOOK);
+    }
+
+    // Info: (20260309 - Julian) 取得日記帳
+    const { journal_id: journalId } = await params;
+    if (!journalId) {
+      console.error("Missing journalId");
+      return jsonFail(API_ERRORS.VL_INVALID_ID);
+    }
+
+    const body = await request.json();
+    const { text, isVerified } = body;
+
+    // Info: (20260304 - Julian) Update journal
+    const updatedJournal = await journalRepo.updateJournal(journalId, {
+      text,
+      isVerified: isVerified ?? false,
+      analysisStatus: AIAnalysisStatus.COMPLETED, // Info: (20260326 - Julian) 用戶編輯日記帳後，將分析狀態設為已完成
+    });
+
+    if (!updatedJournal) {
+      console.error("Journal update failed");
+      return jsonFail(API_ERRORS.IS_DB_FAILED);
+    }
+
+    // Info: (20260306 - Julian) 新增 log
+    await auditLogRepo.createAuditLog({
+      userId: updater.id,
+      dataType: AuditLogDataType.JOURNAL,
+      dataId: updatedJournal.id,
+      accountBookId: accountBook.id,
+      action: AuditLogAction.UPDATE,
+    });
+
+    /**
+     * Info: (20260420 - Luphia) 觸發 journal_correction 生成 Voucher 和 ESG
+     * Create a 0-cost PAID order to trigger MissionIssuer cron instead of legacy local Mission
+     */
+    const fallbackOrder = await paymentRepo.createOrder({
+      userId: updater.id,
+      type: ORDER_TYPE.ANALYSIS,
+      amount: 0,
+      unit: CURRENCY_UNIT.ICP,
+      status: ORDER_STATUS.PAID,
+      challenge: crypto.randomUUID(),
+      data: {
+        category: ANALYSIS_CATEGORY.JOURNAL_CORRECTION,
+        fileId: updatedJournal.fileId || undefined,
+        journalId: updatedJournal.id,
+        journalText: text,
+        voucherId: updatedJournal.voucherId,
+        esgRecordId: updatedJournal.esgRecordId,
+        accountBookId: accountBook.id,
+      },
+    });
+
+    if (fallbackOrder) {
+      // Info: (20260407 - Julian) 將現有傳票狀態更新為 PROCESSING
+      if (updatedJournal.voucherId) {
+        await voucherRepo.updateVoucher(updatedJournal.voucherId, {
+          analysisStatus: AIAnalysisStatus.PROCESSING,
+        });
+        // Info: (20260407 - Julian) 編輯傳票 log
+        await auditLogRepo.createAuditLog({
+          userId: updater.id,
+          dataType: "VOUCHER",
+          dataId: updatedJournal.voucherId,
+          accountBookId: accountBook.id,
+          action: "UPDATE",
+        });
+      }
+      if (updatedJournal.esgRecordId) {
+        // Info: (20260407 - Julian) 將現有碳盤查狀態更新為 PROCESSING
+        await esgRepo.updateEsgRecord(updatedJournal.esgRecordId, {
+          analysisStatus: AIAnalysisStatus.PROCESSING,
+        });
+        // Info: (20260407 - Julian) 編輯碳盤查 log
+        await auditLogRepo.createAuditLog({
+          userId: updater.id,
+          dataType: "ESG_RECORD",
+          dataId: updatedJournal.esgRecordId,
+          accountBookId: accountBook.id,
+          action: "UPDATE",
+        });
+      }
+    }
+
+    return jsonOk(updatedJournal);
+  } catch (error) {
+    console.error("Put journal failed", error);
+    return jsonFail(API_ERRORS.IS_DB_FAILED);
+  }
+}
+
+/**
+ * Info: (20260304 - Julian) 刪除日記帳
+ * DELETE /api/v1/user/account_book/:account_book_id/journal/:journal_id
+ */
+export async function DELETE(
+  request: NextRequest,
+  {
+    params,
+  }: { params: Promise<{ account_book_id: string; journal_id: string }> },
+) {
+  try {
+    // Info: (20260304 - Julian) Verify Token & Get User
+    const authHeader = request.headers.get("Authorization");
+    const sessionUser = await getIdentityFromDeWT(authHeader);
+
+    if (!sessionUser) {
+      console.error("User not found");
+      return jsonFail(API_ERRORS.NF_USER);
+    }
+
+    // Info: (20260306 - Julian) 驗證刪除人員
+    const deleter = await webAuthnRepo.findUserByAddress(sessionUser.address);
+
+    if (!deleter) {
+      console.error("Deleter not found");
+      return jsonFail(API_ERRORS.NF_USER);
+    }
+
+    const { journal_id: journalId } = await params;
+    if (!journalId) {
+      console.error("Missing journalId");
+      return jsonFail(API_ERRORS.VL_INVALID_ID);
+    }
+
+    // Info: (20260309 - Julian) 取得帳簿
+    const { account_book_id: accountBookId } = await params;
+    const accountBook = await accountBookRepo.getAccountBookById(accountBookId);
+
+    if (!accountBook) {
+      console.error("Accountbook not found");
+      return jsonFail(API_ERRORS.NF_ACCOUNT_BOOK);
+    }
+
+    const existingJournal = await journalRepo.getJournalById(journalId);
+    if (!existingJournal) {
+      return jsonFail(API_ERRORS.NF_JOURNAL);
+    }
+
+    // Info: (20260404 - Luphia) 將 Journal 標記刪除
+    const deletedJournal = await journalRepo.updateJournal(journalId, {
+      deletedAt: new Date(),
+    });
+
+    if (!deletedJournal) {
+      return jsonFail(API_ERRORS.NF_JOURNAL);
+    }
+
+    // Info: (20260404 - Luphia) 同步刪除關聯 Voucher 和 EsgRecord
+    if (existingJournal.fileId) {
+      await voucherRepo.updateManyVouchersByFile(
+        existingJournal.fileId,
+        accountBookId,
+        { deletedAt: new Date() },
+      );
+
+      await esgRepo.updateManyEsgRecordsByFile(
+        existingJournal.fileId,
+        accountBookId,
+        { deletedAt: new Date() },
+      );
+    }
+
+    // Info: (20260306 - Julian) 新增 log
+    await auditLogRepo.createAuditLog({
+      userId: deleter.id,
+      dataType: "JOURNAL",
+      dataId: deletedJournal.id,
+      accountBookId: accountBook.id,
+      action: "DELETE",
+    });
+
+    return jsonOk({ success: true, journal: deletedJournal });
+  } catch (error) {
+    console.error("Delete journal failed", error);
+    return jsonFail(API_ERRORS.IS_DB_FAILED);
+  }
+}

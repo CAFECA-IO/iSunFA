@@ -1,12 +1,10 @@
-import React from "react";
+import { FC } from "react";
 import { useTranslation } from "@/i18n/i18n_context";
 import { CircleCheck } from "lucide-react";
 import { useCalculatorCtx } from "@/contexts/calculator_context";
-// import { useModalContext } from '@/contexts/modal_context';
-// import { MessageType } from '@/interfaces/message_modal';
 import { getMinimumWage } from "@/lib/utils/salary_calculator";
 
-const StepTabs: React.FC = () => {
+const StepTabs: FC = () => {
   const { t } = useTranslation();
   const steps = [
     t("calculator.tabs.basic_info"),
@@ -28,8 +26,10 @@ const StepTabs: React.FC = () => {
     selectedYear,
   } = useCalculatorCtx();
 
-  // ToDo: (20260224 - Julian) =========== 這裡要實作 Modal
-  // const { messageModalVisibilityHandler, messageModalDataHandler } = useModalContext();
+  /**
+   * ToDo: (20260224 - Julian) 姓名／薪資的錯誤還沒有訊息 Modal，目前只在欄位上標紅。
+   * 原本的實作依賴 `src/contexts/modal_context`，那個模組已經不存在，要另尋做法。
+   */
 
   // Info: (20251002 - Julian) 取得當前年份的最低基本薪資
   const thisYear = parseInt(selectedYear);
@@ -61,14 +61,6 @@ const StepTabs: React.FC = () => {
           if (employeeName === "") {
             // Info: (20250714 - Julian) 如果姓名有錯誤，則不允許切換到下一步，且顯示錯誤訊息
             setIsNameError(true);
-            // messageModalDataHandler({
-            //   messageType: MessageType.ERROR,
-            //   title: t('calculator:MESSAGE.NAME_ERROR_TITLE'),
-            //   content: t('calculator:MESSAGE.NAME_ERROR_CONTENT'),
-            //   submitBtnStr: t('common:COMMON.CLOSE'),
-            //   submitBtnFunction: messageModalVisibilityHandler,
-            // });
-            // messageModalVisibilityHandler();
             return;
           }
           // Info: (20250714 - Julian) 如果姓名正確，則切換到下一步
@@ -77,16 +69,7 @@ const StepTabs: React.FC = () => {
         case 2:
           // Info: (20250714 - Julian) 第二步（基本薪資）的檢查條件
           if (isWageError) {
-            // Info: (20250714 - Julian) 如果薪資小於最小值，則不允許切換到下一步，且顯示錯誤訊息
-            // messageModalDataHandler({
-            //   messageType: MessageType.ERROR,
-            //   title: t('calculator:MESSAGE.SALARY_ERROR_TITLE'),
-            //   content: t('calculator:MESSAGE.SALARY_ERROR_CONTENT'),
-            //   submitBtnStr: t('common:COMMON.CLOSE'),
-            //   submitBtnFunction: messageModalVisibilityHandler,
-            // });
-            // messageModalVisibilityHandler();
-            return;
+            // Info: (20260308 - Luphia) 如果薪資小於最小值，則顯示錯誤訊息，仍可切換至下一步
           }
           // Info: (20250714 - Julian) 如果基本薪資正確，則切換到下一步
           switchStep(index + 1);
@@ -114,18 +97,22 @@ const StepTabs: React.FC = () => {
         key={step}
         type="button"
         onClick={clickHandler}
-        className={`${stepClass} flex h-11 w-full items-center justify-center gap-1 rounded-xl border px-4 transition-all duration-200 text-xs font-bold uppercase tracking-wider`}
+        className={`${stepClass} flex h-11 w-full items-center justify-center gap-1 rounded-xl border px-2 text-xs font-bold tracking-wider uppercase transition-all duration-200`}
       >
         <CircleCheck
           size={20}
-          className={`${iconClass} transition-colors duration-200`}
+          className={`${iconClass} shrink-0 transition-colors duration-200`}
         />
         {step}
       </button>
     );
   });
 
-  return <div className="grid grid-cols-2 gap-3 min-w-[350px] md:grid-cols-4">{tabs}</div>;
+  return (
+    <div className="grid grid-cols-4 gap-2 md:min-w-[350px] md:gap-3">
+      {tabs}
+    </div>
+  );
 };
 
 export default StepTabs;

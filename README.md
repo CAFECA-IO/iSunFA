@@ -1,5 +1,5 @@
 # iSunFA
-歡迎來到 iSunFA 區塊鏈會計與人工智能審計技術專案。iSunFA 陽光智能會計是一個融合區塊鏈技術和人工智能審計的先進會計解決方案，旨在提供更加透明、安全和高效的財務管理碳盤查體驗。此份文件將說明如何完成 iSunFA 官方網站的環境準備與部署。
+歡迎來到 iSunFA 區塊鏈會計與人工智能審計技術專案。iSunFA 陽光智能碳會計是一個融合區塊鏈技術和人工智能審計的先進會計解決方案，旨在提供更加透明、安全和高效的財務管理碳盤查體驗。此份文件將說明如何完成 iSunFA 官方網站的環境準備與部署。
 > 最後更新於 2026-01-16
 
 ## 專案核心
@@ -81,10 +81,21 @@
 
 7.  **生產環境構建與運行**
     ```bash
-    npm run build
     npm start
     # 或使用 Swarm 模式端口 (10020)
     npm run swarm
     ```
+    兩者都會先建置，再同時啟動網站與背景 worker（任務派發、分析管線、排程）。
+    同一個資料庫同時只有一個 worker 在跑，其餘待命、在持有者停止後接手，因此 `start` 與 `swarm`
+    並存也不會重複執行任務。只要網站、不要 worker 時用 `npm run start:web`；
+    只跑 worker 用 `npm run worker`。
+
+### 部署到 Caloud
+
+在 [Caloud](https://github.com/CAFECA-IO/Caloud) 匯入本儲存庫即可，Caloud 會採用 `.caloud/compose.yml`。
+這個模式（`ISUNFA_DEPLOY_MODE=caloud`）不開部署精靈、設定全部由環境變數注入、第一位以 passkey 註冊的人成為 SUPER_ADMIN，
+模型改經 [AIHub](https://aihub.caloud.tw)（在 Caloud 設定 `AIHUB_API_KEY`）。
+步驟與變數見 [Caloud 部署（託管模式）](documents/architecture/caloud_deployment.md)。
+
 ## 聯繫我們
 如果您對 iSunFA 感興趣或有任何疑問，請隨時聯繫我們的[客戶支持團隊](contact@isunfa.com)。我們期待著與您一起開啟更加先進、高效的財務管理體驗，讓您的企業在人工智能時代更上一層樓。

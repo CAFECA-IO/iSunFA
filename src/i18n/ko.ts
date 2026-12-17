@@ -1,643 +1,155 @@
+import { digitalProductPassport } from "@/i18n/locales/ko/digital_product_passport";
+import { logistics } from "@/i18n/locales/ko/logistics";
+import { dppUrbanMining } from "@/i18n/locales/ko/dpp_urban_mining";
+import { adminDashboard } from "@/i18n/locales/ko/admin_dashboard";
+import { adminCampaign } from "@/i18n/locales/ko/admin_campaign";
+import { common } from "@/i18n/locales/ko/common";
+import { faith } from "@/i18n/locales/ko/faith";
+import { cookieConsent } from "@/i18n/locales/ko/cookie_consent";
+import { dashboard } from "@/i18n/locales/ko/dashboard";
+import { header } from "@/i18n/locales/ko/header";
+import { authModal } from "@/i18n/locales/ko/auth_modal";
+import { features } from "@/i18n/locales/ko/features";
+import { registrationSteps } from "@/i18n/locales/ko/registration_steps";
+import { loginSteps } from "@/i18n/locales/ko/login_steps";
+import { techSpecs } from "@/i18n/locales/ko/tech_specs";
+import { acknowledgement } from "@/i18n/locales/ko/acknowledgement";
+import { pricing } from "@/i18n/locales/ko/pricing";
+import { chat } from "@/i18n/locales/ko/chat";
+import { hero } from "@/i18n/locales/ko/hero";
+import { footer } from "@/i18n/locales/ko/footer";
+import { accountBookSelection } from "@/i18n/locales/ko/account_book_selection";
+import { billing } from "@/i18n/locales/ko/billing";
+import { sidebar } from "@/i18n/locales/ko/sidebar";
+import { locked } from "@/i18n/locales/ko/locked";
+import { analysis } from "@/i18n/locales/ko/analysis";
+import { aiConsultationRoom } from "@/i18n/locales/ko/ai_consultation_room";
+import { calculator } from "@/i18n/locales/ko/calculator";
+import { aiConsultationSection } from "@/i18n/locales/ko/ai_consultation_section";
+import { ocr } from "@/i18n/locales/ko/ocr";
+import { journal } from "@/i18n/locales/ko/journal";
+import { coefficient } from "@/i18n/locales/ko/coefficient";
+import { esgActivityType } from "@/i18n/locales/ko/esg_activity_type";
+import { esgMain } from "@/i18n/locales/ko/esg_main";
+import { esgSummary } from "@/i18n/locales/ko/esg_summary";
+import { esgTable } from "@/i18n/locales/ko/esg_table";
+import { esgVerify } from "@/i18n/locales/ko/esg_verify";
+import { esgTarget } from "@/i18n/locales/ko/esg_target";
+import { voucher } from "@/i18n/locales/ko/voucher";
+import { verify } from "@/i18n/locales/ko/verify";
+import { esg } from "@/i18n/locales/ko/esg";
+import { teamManagement } from "@/i18n/locales/ko/team_management";
+import { invitePage } from "@/i18n/locales/ko/invite_page";
+import { documentsMemory } from "@/i18n/locales/ko/documents_memory";
+import { esgReport } from "@/i18n/locales/ko/esg_report";
+import { reportView } from "@/i18n/locales/ko/report_view";
+import { cashFlowStatementView } from "@/i18n/locales/ko/cash_flow_statement_view";
+import { balanceSheetView } from "@/i18n/locales/ko/balance_sheet_view";
+import { trialBalanceView } from "@/i18n/locales/ko/trial_balance_view";
+import { incomeStatementView } from "@/i18n/locales/ko/income_statement_view";
+import { adminSetup } from "@/i18n/locales/ko/admin_setup";
+import { adminSettings } from "@/i18n/locales/ko/admin_settings";
+import { adminMember } from "@/i18n/locales/ko/admin_member";
+import { adminMissionBoard } from "@/i18n/locales/ko/admin_mission_board";
+import { emissionSources } from "@/i18n/locales/ko/emission_sources";
+import { date } from "@/i18n/locales/ko/date";
+import { currencyAlias } from "@/i18n/locales/ko/currency_alias";
+import { orderManagement } from "@/i18n/locales/ko/order_management";
+import { adminBilling } from "@/i18n/locales/ko/admin_billing";
+import { transportationCarbonFootprintCalculator } from "@/i18n/locales/ko/transportation_carbon_footprint_calculator";
+import { salaryCalculator } from "@/i18n/locales/ko/salary_calculator";
+import { adminCoupon } from "@/i18n/locales/ko/admin_coupon";
+import { userCoupon } from "@/i18n/locales/ko/user_coupon";
+import { adminCarbonEmissionDatabase } from "@/i18n/locales/ko/admin_carbon_emission_database";
+import { businessMonitor } from "@/i18n/locales/ko/business_monitor";
+import { simulationWorkflow } from "@/i18n/locales/ko/simulation_workflow";
+import { netZeroPathway } from "@/i18n/locales/ko/net_zero_pathway";
+import { reportDownloader } from "@/i18n/locales/ko/report_downloader";
+import { chart } from "@/i18n/locales/ko/chart";
+import { solutions } from "@/i18n/locales/ko/solutions";
+import { applicationManagement } from "@/i18n/locales/ko/application_management";
+import type { BaseTranslation } from "@/i18n/zh_tw";
+import { carbonChatbot } from "@/i18n/locales/ko/carbon_chatbot";
+import { hrManagement } from "@/i18n/locales/ko/hr_management";
+import { paymentSource } from "@/i18n/locales/ko/payment_source";
+import { purchaseTarget } from "@/i18n/locales/ko/purchase_target";
+import { notification } from "@/i18n/locales/ko/notification";
+
 export const ko = {
-  common: {
-    loading: "로딩 중...",
-    save: "저장",
-    confirm: "확인",
-    cancel: "취소",
-    close: "닫기",
-    coming_soon_message: "오픈 예정",
-    agree: "동의",
-    pagination: {
-      prev: "이전",
-      next: "다음",
-      page_info: "{{current}} / {{total}} 페이지",
-    },
-  },
-  faith: {
-    title: "FAITH",
-  },
-  cookie_consent: {
-    message:
-      "당사는 귀하의 브라우징 경험을 개선하고 보다 개인화된 서비스를 제공하기 위해 쿠키를 사용합니다. 계속 탐색함으로써 귀하는 당사의",
-    accept: "모두 동의",
-    reject: "모두 거부",
-    privacy: "개인정보 처리방침",
-    customize: "기본 설정 관리",
-    save: "설정 저장",
-    necessary: "시스템 필수 파라미터",
-    security: "시스템 보안 분석",
-    analytics: "Google Analytics",
-    cookie_settings: "쿠키 설정",
-  },
-  dashboard: {
-    title: "정보 상황실",
-    executive_summary: "요약",
-    auto_refresh: "자동 갱신",
-    available_funds: "사용 가능 자금",
-    revenue_analysis: "매출 분석",
-    revenue_status: {
-      exceeded_significantly: "대폭 초과",
-      exceeded: "초과",
-      close: "근접",
-      too_low: "미달",
-    },
-    expenditure_analysis: "지출 분석",
-    expenditure_status: {
-      normal: "예산 내",
-      warning: "한도 근접",
-      critical: "예산 초과",
-    },
-    carbon_intensity: "탄소 배출 강도",
-    green_competitiveness: "녹색 경쟁력",
-    ghg_emissions: "온실가스 배출량",
-    gas_type: "가스 유형",
-    gas_types: {
-      co2: "이산화탄소",
-      ch4: "메탄",
-      n2o: "아산화질소",
-      f_gases: "불소계 온실가스",
-    },
-    carbon_tax_prediction: "예상 탄소세",
-    total_emissions: "총 배출량",
-    emissions_per_revenue: "매출액당 배출량",
-    eco_label: "환경 표지",
-    top_10_percent: "상위 10%",
-    goal_achievement: "감축 목표",
-    goal_status: {
-      on_track: "진행 중",
-      at_risk: "위험",
-      behind: "미달",
-    },
-    ocr_status: "OCR 상태",
-    ocr_processed: "자동 파일링",
-    ocr_exceptions: "예외 항목",
-    process_audit: "프로세스 승인 센터",
-    pending_approvals: "승인 대기",
-    auto_bookkeeping: "전표 관리 비율",
-    time_saved: "절감 시간",
-
-    carbon_compliance: "온실가스 회계 모듈",
-    scope_distribution: "범위별 배출량",
-    scope_1: "Scope 1",
-    scope_2: "Scope 2",
-    scope_3: "Scope 3",
-    carbon_cost: "예상 탄소 비용",
-    decarbonization_roadmap: "탈탄소 로드맵",
-    target_gap: "목표 격차",
-
-    intelligence_audit: "스마트 감사 및 위험 경고",
-    anomalies: "규정 위반 알림",
-    anomalies_critical: "심각",
-    anomalies_warning: "경고",
-    financial_health: "재무 건전성 분석",
-    compliance_financial: "컴플라이언스 및 재무",
-    system_monitoring: "시스템 모니터링",
-    pending_approval: "승인 대기",
-    applying: "신청 중",
-    health_compliant: "적합",
-    health_non_compliant: "부적합",
-    health_unknown: "평가 불가",
-    system_integration: "시스템 통합 현황",
-    systems: {
-      erp: "ERP",
-      mes: "MES",
-      bank: "은행 API",
-      tax: "세무 플랫폼",
-      invoice: "송장 플랫폼",
-    },
-    sync_status: "동기화 상태",
-    status_connected: "연결됨",
-    status_error: "오류",
-    status_disconnected: "연결 끊김",
-
-    vs_last_month: "전월 대비",
-    vs_last_year: "전년 대비",
-    vs_previous_period: "전기 대비",
-    time_units: {
-      "24h": "24시간",
-      "7d": "7일",
-      "30d": "30일",
-      "3m": "3개월",
-      "1y": "1년",
-    },
-  },
-  header: {
-    free_trial: "무료 체험",
-    salary_calculator: "급여 계산기",
-    ai_consultation_room: "AI 상담실",
-    pricing: "요금제",
-    login: "로그인",
-    plan: "현재 요금제",
-    credits: "크레딧",
-    logout: "로그아웃",
-  },
-  auth_modal: {
-    welcome_back: "다시 오신 것을 환영합니다",
-    create_account: "계정 생성",
-    login_tab: "로그인",
-    register_tab: "가입",
-    login_desc: "비밀번호 없이 Passkey로 안전하게 로그인하세요.",
-    login_btn: "Passkey로 로그인",
-    authenticating: "인증 중...",
-    creating: "계정 생성 중...",
-    create_btn: "계정 생성",
-    username: "사용자 이름",
-    username_placeholder: "사용자 이름을 입력하세요",
-    username_required: "사용자 이름이 필요합니다",
-    tos_agree: "동의합니다",
-    tos_link: "이용 약관",
-    privacy_link: "개인정보 처리방침",
-    and: "및",
-    tos_required: "이용 약관 및 개인정보 처리방침에 동의해야 합니다",
-    login_failed: "로그인 실패",
-    reg_failed: "가입 실패",
-    scroll_to_agree: "관련 조항을 자세히 읽어 주십시오",
-  },
-  features: {
-    title: "더 스마트한 재무 관리",
-    subtitle: "iSunFA 핵심 장점",
-    description:
-      "AI 인식을 통한 자동 입력을 활용하여 전표 관리, 급여, 세무 및 온실가스 산정을 통합합니다. 정기적으로 보고서와 분석 요약을 생성하여 기업이 전문 규정 준수를 효율적으로 달성하고 운영 데이터를 정밀하게 제어할 수 있도록 지원합니다.",
-    items: {
-      bookkeeping: {
-        title: "전표 관리",
-        desc: "AI가 회계 분개를 자동 생성하여, 숙련된 회계사의 실무에 버금가는 장부 품질을 제공합니다.",
-      },
-      adjustment: {
-        title: "스마트 자금 관리",
-        desc: "예산, 승인 및 이체 프로세스를 통합하여 재무 업무 효율성을 종합적으로 향상시킵니다.",
-      },
-      cashier: {
-        title: "스마트 수금",
-        desc: "가상 계좌와 전자 세금 계산서를 연동하여 실시간 대사 및 업무 시차를 해소합니다.",
-      },
-      analysis: {
-        title: "재무 분석",
-        desc: "심층적인 재무 데이터 분석을 제공하여 경영진이 현명한 비즈니스 결정을 내릴 수 있도록 돕습니다.",
-      },
-      tax: {
-        title: "세금 신고",
-        desc: "각종 세무 신고 자료를 자동 생성하여 절차가 간편하고 쉬우며 정확성과 규정 준수를 보장합니다.",
-      },
-      signing: {
-        title: "전자 서명",
-        desc: "정보 보안과 결재 효율성의 비약적인 향상을 모두 갖춘 규정 준수 디지털 서명 프로세스.",
-      },
-      salary: {
-        title: "급여 관리",
-        desc: "급여 계산부터 지급까지 전면 자동화하고 급여 명세서를 클라우드에 보관하여 관리가 더욱 수월해집니다.",
-      },
-      financial_report: {
-        title: "재무 보고서",
-        desc: "클릭 한 번으로 3대 주요 재무 제표를 생성하여 기업의 운영 현황을 즉시 파악할 수 있습니다.",
-      },
-      ocr: {
-        title: "AI OCR",
-        desc: "영수증 정보를 자동으로 추출하고 분류하여 아카이빙함으로써 수기 입력 업무의 부담을 없앱니다.",
-      },
-      integration: {
-        title: "데이터 통합",
-        desc: "외부 이기종 시스템을 유연하게 연결하여 크로스 플랫폼 운영 데이터를 원활하게 통합합니다.",
-      },
-      esg: {
-        title: "온실가스 산정",
-        desc: "활동 데이터를 탄소 배출량으로 정밀하게 환산하여 기업의 규정 준수 리스크와 비용을 관리합니다.",
-      },
-      audit: {
-        title: "스마트 감사",
-        desc: "장부를 실시간으로 분석하고 수정 제안을 제공하여 회계 분개 오차가 없도록 보장합니다.",
-      },
-    },
-  },
-  registration_steps: {
-    processing_title: "계정 생성 중",
-    complete_title: "등록 완료!",
-    fetching_challenge: "보안 등록 프로세스 준비 중...",
-    creating_passkey: "Passkey 인증 생성 중...",
-    parsing_passkey: "보안 자격 증명 확인 중...",
-    predicting_address: "스마트 지갑 주소 생성 중...",
-    calculating_hash: "계정 설정 보호 중...",
-    awaiting_signature: "최종 승인 대기 중...",
-    deploying: "스마트 계정을 블록체인에 배포 중...",
-    success: "계정이 성공적으로 생성되었습니다!",
-    failed: "등록에 실패했습니다. 다시 시도해 주세요.",
-    processing: "처리 중...",
-  },
-  login_steps: {
-    processing_title: "로그인 중",
-    complete_title: "로그인 성공!",
-    fetching_challenge: "보안 로그인 준비 중...",
-    authenticating: "Passkey 인증 중...",
-    verifying: "자격 증명 확인 중...",
-    success: "로그인 성공!",
-    failed: "로그인에 실패했습니다. 다시 시도해 주세요.",
-    processing: "처리 중...",
-  },
-  tech_specs: {
-    title: "첨단 기술",
-    subtitle: "재무 분석 및 추론 모델",
-    description:
-      "최첨단 암호화 및 AI 기술을 통합하여 가장 신뢰할 수 있는 자동화 회계 플랫폼을 구축합니다.",
-    items: {
-      zkp: {
-        title: "BOLT 영지식 증명 및 동형 암호화",
-        desc: "데이터를 복호화하지 않고 검증 및 계산을 완료하여 개인 정보를 효과적으로 보호하고 합의 신뢰를 구축합니다.",
-      },
-      faith: {
-        title: "FAITH 멀티모달 재무 회계 모델",
-        desc: "재무 분야를 위해 특별히 설계된 AI 모델로, 복잡한 회계 문제를 정확하게 처리할 수 있는 심층적인 이해 및 추론 기능을 갖추고 있습니다.",
-      },
-      locutus: {
-        title: "Locutus 엣지 컴퓨팅 프로토콜",
-        desc: "분산 엣지 컴퓨팅 아키텍처를 활용하여 고성능, 저지연 데이터 처리 및 실시간 동기화를 구현합니다.",
-      },
-      ocr_engine: {
-        title: "멀티모달 문서 파싱 엔진",
-        desc: "AI가 .doc/.xls/.pdf/.png 등의 형식을 자동 인식하여 핵심 데이터를 정밀하게 추출합니다.",
-      },
-      emission_db: {
-        title: "동적 배출 계수 데이터베이스",
-        desc: "공인 기관의 계수 DB를 내장하고 사용자 정의 계수 목록을 지원하여 규정 준수를 보장합니다.",
-      },
-      evidence_chain: {
-        title: "디지털 증거 체인 기술",
-        desc: "최종 보고서에서 원본 문서로 데이터를 드릴다운할 수 있어 데이터 추적성을 보장합니다.",
-      },
-    },
-  },
-  acknowledgement: {
-    text: "본 모델 훈련은 Taipei-1 H100 하이엔드 GPU 컴퓨팅 파워를 사용하여 완료되었습니다",
-  },
-  pricing: {
-    title: "단순하고 투명한 요금제",
-    subtitle: "자신에게 맞는 요금제를 선택하세요",
-    monthly: "월 결제",
-    yearly: "연 결제",
-    save_percent: "17% 절약",
-    currency_prefix: "NT$ ",
-
-    cta: '시작하기',
-    features: '기능',
-    per_key: ' / 키',
-    select_plan: '요금제 선택',
-    current_plan: '현재 요금제',
-    coming_soon_title: '문의하기',
-    coming_soon_prefix: '',
-    coming_soon_program: '뉴타이베이 산업 AI 전환 코칭 프로그램의 AI 서비스 제공업체',
-    coming_soon_middle: '로 선정되었습니다. 최신 혜택은 ',
-    coming_soon_email: 'contact@isunfa.com',
-    coming_soon_suffix: '으로 문의해 주십시오.',
-    plans: {
-      personal: {
-        name: "무료 버전",
-        desc: "개인 사용자용",
-        price_monthly: "무료",
-        price_yearly: "무료",
-        features: {
-          fido: "FIDO2 키 1개",
-          vouchers: "월 10건의 전표",
-          vouchers_overage_tooltip: "초과 시 1 포인트/건",
-          ai_reports: "월 1건의 AI 보고서",
-          ai_overage_tooltip: "초과 시 500 포인트/건",
-        },
-      },
-      free: {
-        name: "무료 버전",
-        desc: "개인 사용자용",
-        price_monthly: "무료",
-        price_yearly: "무료",
-        features: {
-          fido: "FIDO2 키 1개",
-          vouchers: "월 10건의 전표",
-          vouchers_overage_tooltip: "초과 시 1 포인트/건",
-          ai_reports: "월 1건의 AI 보고서",
-          ai_overage_tooltip: "초과 시 500 포인트/건",
-        },
-      },
-      team: {
-        name: "팀 버전",
-        desc: "성장하는 팀을 위해",
-        price_monthly: "₩ 40,000",
-        price_yearly: "₩ 400,000",
-        features: {
-          fido: "무제한 FIDO2 키",
-          fido_tooltip: "FIDO2 키 수량에 따라 구독료가 부과됩니다",
-          vouchers: "월 300건의 전표",
-          vouchers_overage_tooltip: "초과 시 1 포인트/건",
-          ai_reports: "월 5건의 AI 보고서",
-          ai_overage_tooltip: "초과 시 500 포인트/건",
-          analytics: "고급 분석",
-          support: "우선 지원",
-        },
-      },
-      business: {
-        name: "엔터프라이즈",
-        desc: "대규모 조직을 위해",
-        price_monthly: "₩ 140,000",
-        price_yearly: "₩ 1,400,000",
-        features: {
-          fido: "무제한 FIDO2 키",
-          fido_tooltip: "FIDO2 키 수량에 따라 구독료가 부과됩니다",
-          vouchers: "월 3000건의 전표",
-          vouchers_overage_tooltip: "초과 시 1 포인트/건",
-          ai_reports: "월 30건의 AI 보고서",
-          ai_overage_tooltip: "초과 시 500 포인트/건",
-          analytics: "고급 분석",
-          support: "우선 지원",
-          migration: "데이터 마이그레이션 서비스",
-          migration_tooltip: "데이터 연도 및 레코드 수에 따라 추가 요금 부과",
-          local_node: "로컬 노드 서비스",
-          local_node_tooltip:
-            "민감한 정보를 로컬에 암호화하여 저장 (추가 하드웨어 임대료 부과)",
-        },
-      },
-    },
-    ai_adoption: {
-      title: "기업 AI 도입 플랜",
-      description: "모듈별 무제한 사용",
-      price: "NT$ 6,825",
-      period: "/ 월",
-      features: [
-        "모듈별 무제한 사용",
-        "기본 월 사용료에 플랫폼 유지 관리 및 업데이트 포함",
-        "전담 직원의 방문 설치",
-        "로컬 암호화 및 개인정보 보관",
-        "원격 백업",
-      ],
-      user_count: "사용자 수 (FIDO2 키)",
-      add_user_price: "NT$ 105 / 월",
-      add_module: "추가 모듈 비용",
-      add_module_price: "NT$ 1,575 / 월",
-      total_estimated: "예상 월 사용료",
-      selected: "개 선택됨",
-      required: "필수",
-      local_node: "로컬 노드 서비스",
-      local_node_tooltip:
-        "민감한 정보를 로컬에 암호화하여 저장 (추가 하드웨어 임대료 부과)",
-    },
-    credits: {
-      title: "포인트 구매",
-      subtitle: "필요할 때마다 충전, 유효기간 없음",
-      tab_subscription: "구독 요금제",
-      tab_credits: "포인트 구매",
-      buy_btn: "구매",
-      items: {
-        all_features: "AI 보고서 및 추가 전표에 사용 가능",
-        validity: "포인트 유효기간 없음",
-      },
-      plans: {
-        tier1: {
-          credits: "{{count}} pt",
-          price: "{{price}}",
-          desc: "스타터 팩",
-        },
-        tier2: {
-          credits: "{{count}} pt",
-          price: "{{price}}",
-          desc: "보너스: {{bonus}} (+{{percent}}%)",
-          popular: true,
-        },
-        tier3: {
-          credits: "{{count}} pt",
-          price: "{{price}}",
-          desc: "보너스: {{bonus}} (+{{percent}}%)",
-        },
-        tier4: {
-          credits: "{{count}} pt",
-          price: "{{price}}",
-          desc: "보너스: {{bonus}} (+{{percent}}%)",
-        },
-        tier5: {
-          credits: "{{count}} pt",
-          price: "{{price}}",
-          desc: "보너스: {{bonus}} (+{{percent}}%)",
-        },
-        tier6: {
-          credits: "{{count}} pt",
-          price: "{{price}}",
-          desc: "보너스: {{bonus}} (+{{percent}}%)",
-        },
-      },
-      payment_modal: {
-        success_title: '구매 성공',
-        error_title: '구매 실패',
-        original_credits: '기존 포인트',
-        amount_paid: '결제 금액',
-        tokens_received: '획득 포인트',
-        current_credits: '현재 포인트',
-        close_btn: '닫기',
-        retry_btn: '다시 시도',
-        credits_unit_short: 'P',
-        bonus_points: '보너스 {{count}} P',
-        title: '결제 확인',
-        amount_to_pay: '결제 금액',
-        tokens_to_receive: '획득 크레딧',
-        credits_unit: '{{count}} pt',
-        confirm_btn: '결제 확인',
-        processing: '처리 중...',
-        cancel_btn: '취소',
-        payment_method: '결제 방식',
-        use_saved_card: '저장된 신용카드 사용',
-        bind_new_card: '새로운 신용카드 등록',
-        agree_tos: '이용 약관(Terms of Service) 및 환불 정책(Refund Policy)에 동의합니다',
-      },
-    },
-  },
-  setup: {
-    save: "설정 저장",
-    saving: "저장 및 재시작 중...",
-    success: "설정 저장됨",
-    error: "설정 저장 실패, 다시 시도하십시오.",
-    generate: "무작위 생성",
-    missing_config:
-      "시스템 구성 파일(.env)을 찾을 수 없습니다. 설치를 확인하거나 관리자에게 문의하십시오.",
-    config_error: "오류: 환경 구성 누락",
-  },
-  chat: {
-    tags: {
-      bookkeeping: "전표 관리",
-      adjustment: "스마트 자금 관리",
-      cashier: "스마트 수금",
-      salary: "급여 관리",
-      audit: "스마트 감사",
-      esg: "온실가스 산정",
-      ocr: "AI OCR",
-      tax: "세금 신고",
-      financial_report: "재무 보고서",
-      analysis: "재무 분석",
-      signing: "전자 서명",
-      integration: "시스템 통합",
-      other: "기타",
-    },
-    input_placeholder: "메시지 입력 또는 문서 업로드",
-    login_warning: "로그인하지 않았습니다. 대화 내용은 저장되지 않습니다.",
-    guest_limit_reached:
-      "체험 한도를 모두 사용했습니다. 서비스를 계속 이용하려면 로그인해 주십시오.",
-  },
-  hero: {
-    title: "재무 회계 및 온실가스 인벤토리 문제 해결",
-    subtitle_line1:
-      "기업 자금 조달 및 정부 보조금 신청에 필요한 기장 및 세무 솔루션을 제공합니다.",
-    subtitle_line2:
-      "고객에게 전문적인 재무제표 작성, 재무 감사 및 감사 서비스를 제공합니다.",
-    subtitle_line3:
-      "문서 및 시스템 데이터를 자동으로 인식하여 회계 및 온실가스 산정 데이터로 정리합니다.",
-    pricing_link: "요금제",
-    free_trial: "무료 체험",
-  },
-  footer: {
-    description:
-      "기업 가치 창출에 집중할 수 있도록 재무 회계 및 온실가스 인벤토리 문제를 해결해 드립니다.",
-    quick_links: "빠른 링크",
-    home: "홈",
-    pricing: "요금제",
-    privacy: "개인정보 처리방침",
-    terms: "이용 약관",
-    refund: "환불 정책",
-    contact_us: "문의하기",
-    address: "110053 타이베이시 신의구 중효동로 4단 521호 14층",
-    hours: "월 - 금, 10:00 - 17:00 국경일 휴무",
-    rights_reserved: "All rights reserved.",
-  },
-  sidebar: {
-    modules: "기능 모듈",
-    system: "시스템 설정",
-    billing: "구매 및 청구",
-    dashboard: "정보 상황실",
-    team: "팀 관리",
-    settings: "설정",
-  },
-  locked: {
-    title: "기능이 활성화되지 않음",
-    purchase: "구매",
-  },
-  analysis: {
-    title: "토큰 분석",
-    internal_analysis: "내부 분석",
-    external_analysis: "외부 분석",
-    history_reports: "이력 보고서",
-    period_type: "시간 단위",
-    select_year: "연도 선택",
-    select_period: "기간 선택",
-    country: "국가 선택",
-    category: "카테고리 선택",
-    keyword: "키워드",
-    enter_keyword: "키워드 입력...",
-    period: "기간",
-    confirm_cost: "비용",
-    generate: "보고서 생성",
-    selected_period_desc: "{{value}} ({{type}})",
-    insufficient_credits: {
-      title: "크레딧 부족",
-      message:
-        "이 분석을 수행하기에 크레딧이 부족합니다. 크레딧을 구매하시겠습니까?",
-      buy_btn: "크레딧 구매",
-    },
-    time_units: {
-      yearly: "연간",
-      seasonly: "분기별",
-      monthly: "월별",
-      weekly: "주별",
-      daily: "일별",
-    },
-    cost_hint: "비용: {{cost}} 크레딧",
-    confirm_title: "분석 보고서 생성 확인",
-    confirm_desc:
-      "이 작업은 크레딧을 소비합니다. 아래 세부 정보를 확인하십시오:",
-    confirm_balance: "결제 후 잔액",
-    confirm_action: "결제 및 생성",
-    cancel: "취소",
-    countries: {
-      tw: "대만",
-      us: "미국",
-      cn: "중국",
-      jp: "일본",
-      kr: "한국",
-      eu: "유럽",
-    },
-    categories: {
-      balance_sheet: "대차대조표",
-      cash_flow: "현금흐름표",
-      income_statement: "손익계산서",
-      irsc: "지능형 기업 등급",
-      financial_compliance: "재무 규정 준수",
-      financial_health: "재무 건전성",
-      market_trends: "시장 동향",
-      industry_development: "산업 발전",
-      financial_product_rating: "금융 상품 평가",
-    },
-    history: {
-      title: "분석 기록",
-      generated_at: "생성 일시",
-      type: "유형",
-      period: "기간",
-      status: "상태",
-      actions: "작업",
-      view: "보기",
-      download: "다운로드",
-      status_types: {
-        completed: "완료됨",
-        processing: "처리 중",
-        failed: "실패",
-      },
-      empty_title: "분석 보고서 없음",
-      empty_description:
-        "고급 AI 도구를 사용하여 첫 번째 재무 분석 보고서를 생성하고 여정을 시작하세요。",
-    },
-    success: {
-      title: "분석 요청이 제출되었습니다",
-      message:
-        "요청이 온체인에 기록되었습니다. 보고서 생성에는 시간이 걸립니다. 기록 보고서 탭에서 진행 상황을 확인해 주세요.",
-      view_tx: "트랜잭션 보기",
-    },
-  },
-  ai_consultation_room: {
-    title: 'AI 상담실',
-    subtitle: 'AI와 실시간 회계 Q&A를 진행하고 커뮤니티 회원들과 토론을 공유하세요.',
-    not_found: '대화 기록을 찾을 수 없습니다',
-    not_found_desc: '죄송합니다. 요청하신 콘텐츠를 찾을 수 없습니다.',
-    back_to_prev: '이전 페이지로 돌아가기',
-    back_to_list: '목록으로 돌아가기',
-    original_question: '질문 원문',
-    published_at: '게시일:',
-    ai_result: 'AI 분석 결과',
-    ai_model_version: '모델 버전: v0.1.0-Standard • 전문가 검증 완료',
-    agree_count: '{count}명 찬성',
-    disagree_count: '{count}명 반대',
-    share_knowledge: '이 지식 공유하기',
-    no_threads: '현재 대화 기록이 없습니다',
-    back_home: '홈으로 돌아가기',
-    open_chat: 'AI 상담실 열기',
-    close_chat: 'AI 상담실 닫기',
-    input_placeholder: '질문을 입력해 주세요...',
-    file_size_error_title: "파일 크기 오류",
-    file_size_error_content: '"{name}" 파일이 20MB 제한을 초과했습니다',
-    file_count_error_title: '파일 수량 오류',
-    file_count_error_content: '최대 {count}장의 이미지만 업로드할 수 있습니다',
-    upload_btn: '첨부파일 업로드',
-    drop_to_upload: '업로드하려면 파일을 놓으세요',
-    ask_ai: '지금 AI에게 질문하기',
-    disclaimer: '* AI 답변은 참고용일 뿐이며 공식적인 법률 조언이 아닙니다. 분석 내용은 제공된 데이터를 기반으로 합니다.',
-    discussion_title: '전문가 및 사용자 토론',
-    cancel_post: '게시 취소',
-    publish_opinion: '나의 견해 발표',
-    load_more: '더 많은 토론 불러오기...',
-    no_discussions: '토론이 없습니다',
-    comment_placeholder: '의견을 공유하거나 질문을 남겨주세요...',
-    submit_comment: '댓글 제출',
-    pro_feedback: '#전문적피드백',
-    certified: '전문가 인증',
-    reply: '답장',
-    view_image: '이미지 보기: {name}',
-    download_original: '원본 파일 다운로드',
-    login_to_react: '로그인하여 반응하기',
-    ai_name: 'FAITH',
-    q_label: 'Q',
-    ai_label: 'AI',
-  },
-  ai_consultation_section: {
-    title: 'AI 상담실',
-    description: 'AI 회계사와의 실시간 대화형 Q&A를 통해 재무 및 탄소세 관련 문제를 빠르게 해결하세요. 통찰력과 피드백을 공유하며 커뮤니티와 함께 성장하세요.',
-    button: '지금 AI에게 질문하기',
-  },
-};
+  payment_source: paymentSource,
+  purchase_target: purchaseTarget,
+  notification,
+  digital_product_passport: digitalProductPassport,
+  logistics,
+  dpp_urban_mining: dppUrbanMining,
+  transportation_carbon_footprint_calculator:
+    transportationCarbonFootprintCalculator,
+  salary_calculator: salaryCalculator,
+  date,
+  currency_alias: currencyAlias,
+  common,
+  chart,
+  faith,
+  cookie_consent: cookieConsent,
+  dashboard,
+  header,
+  auth_modal: authModal,
+  features,
+  esg_target: esgTarget,
+  registration_steps: registrationSteps,
+  login_steps: loginSteps,
+  tech_specs: techSpecs,
+  acknowledgement,
+  pricing,
+  chat,
+  hero,
+  footer,
+  account_book_selection: accountBookSelection,
+  billing,
+  sidebar,
+  locked,
+  analysis,
+  ai_consultation_room: aiConsultationRoom,
+  calculator,
+  ai_consultation_section: aiConsultationSection,
+  ocr,
+  journal,
+  coefficient,
+  esg_activity_type: esgActivityType,
+  esg_main: esgMain,
+  esg_summary: esgSummary,
+  esg_table: esgTable,
+  esg_verify: esgVerify,
+  voucher,
+  verify,
+  esg,
+  team_management: teamManagement,
+  invite_page: invitePage,
+  documents_memory: documentsMemory,
+  esg_report: esgReport,
+  report_view: reportView,
+  cash_flow_statement_view: cashFlowStatementView,
+  balance_sheet_view: balanceSheetView,
+  trial_balance_view: trialBalanceView,
+  income_statement_view: incomeStatementView,
+  admin_setup: adminSetup,
+  admin_settings: adminSettings,
+  admin_member: adminMember,
+  admin_billing: adminBilling,
+  admin_dashboard: adminDashboard,
+  admin_mission_board: adminMissionBoard,
+  emission_sources: emissionSources,
+  order_management: orderManagement,
+  admin_campaign: adminCampaign,
+  admin_coupon: adminCoupon,
+  user_coupon: userCoupon,
+  admin_carbon_emission_database: adminCarbonEmissionDatabase,
+  business_monitor: businessMonitor,
+  simulation_workflow: simulationWorkflow,
+  net_zero_pathway: netZeroPathway,
+  report_downloader: reportDownloader,
+  solutions,
+  application_management: applicationManagement,
+  carbon_chatbot: carbonChatbot,
+  hr_management: hrManagement,
+} satisfies BaseTranslation;

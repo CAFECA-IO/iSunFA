@@ -1,4 +1,10 @@
 import { MonthEnum } from "@/constants/month";
+import { MoneyUtil, MoneyValue } from "@/lib/utils/money";
+
+export const isProduction = () => {
+  const result = process.env.NEXT_PUBLIC_APP_URL?.includes("isunfa.com");
+  return result;
+};
 
 export function randomPassword(length: number = 32): string {
   const chars =
@@ -14,11 +20,12 @@ export function randomPassword(length: number = 32): string {
 export function timestampToString(timestamp: number | undefined) {
   if (timestamp === 0 || timestamp === undefined || timestamp === null) {
     return {
-      year:"-",
-      monthName:"-",
+      year: "-",
+      monthName: "-",
       dateWithSlash: "-",
       dateWithDash: "-",
       dateAndTime: "-",
+      time: "-",
     };
   }
 
@@ -46,6 +53,7 @@ export function timestampToString(timestamp: number | undefined) {
   const dateWithSlash = `${year}/${monthWithPad}/${dayWithPad}`;
   const dateWithDash = `${year}-${monthWithPad}-${dayWithPad}`;
   const dateAndTime = `${year}-${monthWithPad}-${dayWithPad} ${hoursWithPad}:${minutesWithPad}`;
+  const time = `${hoursWithPad}:${minutesWithPad}`;
 
   return {
     year, // Info: (20260224 - Julian) e.g., "2026"
@@ -53,6 +61,7 @@ export function timestampToString(timestamp: number | undefined) {
     dateWithSlash, // Info: (20260206 - Julian) e.g., "2026/01/01"
     dateWithDash, // Info: (20260206 - Julian) e.g., "2026-01-01"
     dateAndTime, // Info: (20260206 - Julian) e.g., "2026-01-01 12:34"
+    time, // Info: (20260429 - Julian) e.g., "12:34"
   };
 }
 
@@ -76,9 +85,15 @@ export function formatTime(timestamp: number, now: number) {
   }
 }
 
-// Info: (20260224 - Julian) 千分位符號、括號
-export function numberWithCommas(number: number | string) {
-  const num = typeof number === 'string' ? parseFloat(number) : number;
-  const formattedNumber = new Intl.NumberFormat().format(Math.abs(num));
-  return num < 0 ? `(${formattedNumber})` : formattedNumber;
-};
+// Info: (20260519 - Tzuhan) 升級為動態小數保留，預設保護財務報表的整數展現，但允許動態小數
+export function numberWithCommas(number: MoneyValue, maxDecimals: number = 2) {
+  return MoneyUtil.formatDynamic(number, maxDecimals);
+}
+
+// Info: (20260714 - Emily) 檔案大小人類可讀格式(顯示用途,非財務精度,原生 number 即可)
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

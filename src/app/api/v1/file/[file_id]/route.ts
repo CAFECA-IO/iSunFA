@@ -1,6 +1,7 @@
+import { API_ERRORS } from "@/lib/utils/error_dictionary";
 import { jsonOk, jsonFail } from "@/lib/utils/response";
 import { ApiCode } from "@/lib/utils/status";
-import { prisma } from "@/lib/prisma";
+import { fileRepo } from "@/repositories/file.repo";
 
 /**
  * Info: (20260226 - Julian) 取得檔案碎片
@@ -16,13 +17,17 @@ export async function GET(
     const STORAGE_DOMAIN = process.env.STORAGE_DOMAIN;
 
     if (!STORAGE_DOMAIN) {
-      return jsonFail(ApiCode.INTERNAL_SERVER_ERROR, "STORAGE_DOMAIN is not defined");
+      return jsonFail(API_ERRORS.IN_STORAGE_DOMAIN_IS_NOT_DEFINED);
     }
 
     const targetUrl = `${STORAGE_DOMAIN}/api/v1/file/${fileId}`;
 
     const newHeaders = new Headers(request.headers);
     newHeaders.delete("host");
+    newHeaders.delete("connection");
+    newHeaders.delete("keep-alive");
+    newHeaders.delete("transfer-encoding");
+    newHeaders.delete("accept-encoding");
 
     const response = await fetch(targetUrl, {
       method: "GET",
@@ -34,7 +39,12 @@ export async function GET(
       if (contentType && contentType.includes("application/json")) {
         const data = await response.json();
         // Info: (20260226 - Julian) Normalize if already an IApiResponse to avoid double-wrapping
-        if (data && typeof data === 'object' && 'success' in data && 'payload' in data) {
+        if (
+          data &&
+          typeof data === "object" &&
+          "success" in data &&
+          "payload" in data
+        ) {
           return jsonOk(data.payload, data.message);
         }
         return jsonOk(data);
@@ -46,7 +56,7 @@ export async function GET(
         headers: response.headers,
       });
     } else {
-      let errorMessage = "Storage Error";
+      let errorMessage = "Unknown error";
       let code = ApiCode.INTERNAL_SERVER_ERROR;
       try {
         const responseBody = await response.text();
@@ -58,13 +68,18 @@ export async function GET(
       } catch (e) {
         console.error(`[API] Proxy /file/:file_id error:`, e);
       }
-
-      return jsonFail(code, errorMessage, { status: response.status });
+      return jsonFail(
+        {
+          code: "IS000099",
+          message: String(errorMessage).slice(0, 30),
+          status: code,
+        },
+        { status: response.status },
+      );
     }
-
   } catch (error) {
     console.error(`[API] Proxy /file/:file_id error:`, error);
-    return jsonFail(ApiCode.INTERNAL_SERVER_ERROR, "Internal Server Error");
+    return jsonFail(API_ERRORS.IS_UNKNOWN);
   }
 }
 
@@ -81,19 +96,15 @@ export async function DELETE(
     const { file_id: fileId } = await params;
 
     // Info: (20260213 - Julian) 檢查檔案是否存在
-    const file = await prisma.file.findUnique({
-      where: { id: fileId },
-    });
+    const file = await fileRepo.getFileById(fileId);
 
     if (!file) {
       console.error(`File ${fileId} not found`);
-      return jsonFail(ApiCode.NOT_FOUND, "File not found");
+      return jsonFail(API_ERRORS.NF_FILE);
     }
 
     // Info: (20260213 - Julian) 從資料庫移除記錄
-    await prisma.file.delete({
-      where: { id: fileId },
-    });
+    await fileRepo.deleteFile(fileId);
 
     // ToDo: (20260213 - Julian) 未來若需要，可在這裡同時清理 Laria 理體檔案
 
@@ -103,6 +114,6 @@ export async function DELETE(
     });
   } catch (error) {
     console.error(`[API] /file/delete error:`, error);
-    return jsonFail(ApiCode.INTERNAL_SERVER_ERROR, "Internal Server Error");
+    return jsonFail(API_ERRORS.IS_UNKNOWN);
   }
 }

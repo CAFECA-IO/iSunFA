@@ -1,0 +1,18 @@
+# Info: (20261217 - Luphia) Caloud 驗證與發布前任務（說明見 documents/deployment/caloud.md）
+
+test:
+  image: node:24-bookworm
+  setup: npm install --no-audit --no-fund
+  command: npm run typecheck && npx jest --passWithNoTests
+
+lint:
+  setup: npm install --no-audit --no-fund
+  command: npm run lint
+
+# Info: (20261217 - Luphia) 煙霧測試：首頁經 web（nginx）→ app，回 5xx 即未通過
+smoke: [/]
+
+# Info: (20261217 - Luphia) 切換前同步 schema；會丟資料的變更在這裡失敗，舊版本繼續服務
+release:
+  - service: app
+    command: npx prisma db push

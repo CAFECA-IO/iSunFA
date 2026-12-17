@@ -1,98 +1,288 @@
-import { promises as fs } from 'fs';
-import path from 'path';
-import SetupForm from '@/components/admin/setup_form';
+"use client";
 
-interface IEnvVar {
-  key: string;
-  defaultValue: string;
-  description: string[];
-  required: boolean;
-}
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import ConfirmModal from "@/components/common/confirm_modal";
+import { useTranslation } from "@/i18n/i18n_context";
+import { SetupVerifyEngine } from "@/components/admin/setup/verify_engine_step";
+import { SetupStartVerifyNodes } from "@/components/admin/setup/start_verify_nodes_step";
+import { SetupInitDatabase } from "@/components/admin/setup/init_database_step";
+import { SetupSuperAdmin } from "@/components/admin/setup/super_admin_step";
+import { SetupDomainConfig } from "@/components/admin/setup/domain_config_step";
+import { SetupFinalizeEnv } from "@/components/admin/setup/finalize_env_step";
+import { WizardHeader } from "@/components/admin/setup/wizard_header";
+import {
+  WizardSidebar,
+  IWizardStep,
+} from "@/components/admin/setup/wizard_sidebar";
+import { getEnvSignatureStatus } from "@/app/admin/setup/_api/config.api";
+import { clearSuperAdminConfig } from "@/app/admin/setup/_api/identity.api";
+import { Settings, Loader2, ServerCrash } from "lucide-react";
 
-export default async function SetupPage() {
-  const envExamplePath = path.join(process.cwd(), '.env.example');
-  let exampleContent = '';
+// Info: (20261015 - Luphia) 最後一步（.env 簽章）。步驟數隨區塊鏈退役由 8 減為 6
+const FINAL_STEP = 6;
 
-  try {
-    exampleContent = await fs.readFile(envExamplePath, 'utf8');
-  } catch {
+export default function SetupWizardPage() {
+  const { t } = useTranslation();
+  const STEPS: IWizardStep[] = [
+    {
+      id: 1,
+      title: t("admin_setup.step1.title"),
+      detail: t("admin_setup.step1.desc"),
+      component: SetupVerifyEngine,
+    },
+    {
+      id: 2,
+      title: t("admin_setup.step2.title"),
+      detail: t("admin_setup.step2.desc"),
+      component: SetupStartVerifyNodes,
+    },
+    /**
+     * Info: (20261015 - Luphia) 區塊鏈退役：原第 3 步（管理員錢包注資／挖礦）與第 4 步
+     * （部署智能合約）移除，其後步驟往前遞補。i18n 鍵沿用原步驟編號（step5…step8），
+     * 只改 id——鍵名改了，五個語系的字典要跟著搬，沒有換到任何東西。
+     */
+    {
+      id: 3,
+      title: t("admin_setup.step5.title"),
+      detail: t("admin_setup.step5.desc"),
+      component: SetupInitDatabase,
+    },
+    {
+      id: 4,
+      title: t("admin_setup.step6.title"),
+      detail: t("admin_setup.step6.desc"),
+      component: SetupSuperAdmin,
+    },
+    {
+      id: 5,
+      title: t("admin_setup.step7.title"),
+      detail: t("admin_setup.step7.desc"),
+      component: SetupDomainConfig,
+    },
+    {
+      id: 6,
+      title: t("admin_setup.step8.title"),
+      detail: t("admin_setup.step8.desc"),
+      component: SetupFinalizeEnv,
+    },
+  ];
+
+  const [step, setStep] = useState(1);
+  const [activeTab, setActiveTab] = useState(1);
+  const [envData, setEnvData] = useState<Record<string, string> | undefined>();
+  const [isLockedMode, setIsLockedMode] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
+
+  useEffect(() => {
+    getEnvSignatureStatus()
+      .then((res) => {
+        setIsLoading(false);
+        if (res.success) {
+          setEnvData(res.envData);
+
+          if (res.status === "COMPLETE") {
+            /**
+             * Info: (20260814 - Luphia) 用 replace 而非 push：設定已完成時本頁只是個轉接站，
+             * 留在歷史裡會讓「上一頁」把人彈回來又立刻被送走。
+             */
+            router.replace("/admin/reboot");
+          } else if (
+            res.status === "SIGNATURE_MISMATCH" ||
+            (res.status === "MISSING_KEYS" &&
+              res.missingKeys?.length === 1 &&
+              res.missingKeys[0] === "SUPER_ADMIN_SIGNATURE")
+          ) {
+            setStep(FINAL_STEP);
+            setActiveTab(FINAL_STEP);
+            setIsLockedMode(true);
+          } else if (
+            res.status === "MISSING_KEYS" &&
+            res.missingKeys &&
+            res.missingKeys.length > 0
+          ) {
+            const KEY_STEP_MAP: Record<string, number> = {
+              POSTGRES_HOST: 2,
+              POSTGRES_PORT: 2,
+              STORAGE_DOMAIN: 2,
+              REPORT_OUTPUT_DIR: 2,
+              MISSION_DIR: 2,
+              ISSUE_DIR: 2,
+              POSTGRES_DB: 3,
+              POSTGRES_USER: 3,
+              POSTGRES_PASSWORD: 3,
+              DATABASE_URL: 3,
+              DEWT_PRIVATE_KEY_PEM: 4,
+              SUPER_ADMIN_CRED_ID: 4,
+              SUPER_ADMIN_PUB_X: 4,
+              SUPER_ADMIN_PUB_Y: 4,
+              NEXT_PUBLIC_APP_URL: 5,
+              NEXT_PUBLIC_GA_MEASUREMENT_ID: 5,
+              GEMINI_API_KEY: 5,
+              OEN_ACCESS_TOKEN: 5,
+              OEN_MERCHANT_ID: 5,
+              MODEL: 5,
+              SUPER_ADMIN_SIGNATURE: FINAL_STEP,
+            };
+            let minStep = FINAL_STEP;
+            for (const key of res.missingKeys) {
+              const s = KEY_STEP_MAP[key] || 1;
+              if (s < minStep) minStep = s;
+            }
+            if (minStep < 1) minStep = 1;
+
+            setStep(minStep);
+            setActiveTab(minStep);
+            setIsLockedMode(false);
+          }
+        }
+      })
+      .catch((err) => {
+        setIsLoading(false);
+        setError(err.message || "Unknown error");
+      });
+    // Info: (20260814 - Luphia) router 由 Next 保證穩定，列入依賴只為滿足 lint，不會重跑檢查
+  }, [router]);
+
+  const handleNext = (callerId: number) => {
+    setStep((s) => {
+      if (s !== callerId) return s;
+      const nextStep = s + 1;
+      setActiveTab(nextStep);
+      return nextStep;
+    });
+  };
+
+  const handleResetClick = () => {
+    setIsResetModalOpen(true);
+  };
+
+  const handleConfirmReset = () => {
+    if (step === FINAL_STEP) {
+      clearSuperAdminConfig().catch(console.error);
+    }
+    setStep(1);
+    setActiveTab(1);
+    setIsLockedMode(false);
+    setIsResetModalOpen(false);
+    setResetKey((k) => k + 1);
+  };
+
+  let progressPercentage = Math.round(((step - 1) / STEPS.length) * 100);
+  if (step === STEPS.length) progressPercentage = 99;
+  if (step > STEPS.length) progressPercentage = 100;
+
+  if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-gray-900 p-4 text-center">
-        <h1 className="text-3xl font-bold text-white mb-4">Error</h1>
-        <p className="text-gray-400">Could not read <code>.env.example</code>.</p>
+      <div className="flex h-screen items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-4">
+          <div className="relative">
+            <Settings className="h-16 w-16 text-orange-500 opacity-20" />
+            <Loader2 className="absolute top-1/2 left-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 animate-spin text-orange-500" />
+          </div>
+          <span className="animate-pulse font-medium text-slate-500">
+            {t("admin_setup.page.init")}
+          </span>
+        </div>
       </div>
-    )
+    );
   }
 
-  const lines = exampleContent.split('\n');
-  const envVars: IEnvVar[] = [];
-  let commentBuffer: string[] = [];
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-
-    if (!trimmed) {
-      commentBuffer = []; // Info: (20260116 - Luphia) Reset buffer on empty lines to separate sections
-      continue;
-    }
-
-    if (trimmed.startsWith('#')) {
-      commentBuffer.push(trimmed);
-      continue;
-    }
-
-    const match = trimmed.match(/^([^=]+)=(.*)$/);
-    if (match) {
-      const key = match[1];
-      let defaultValue = match[2];
-
-      // Info: (20260116 - Luphia) Remove quotes if present
-      if (defaultValue.startsWith('"') && defaultValue.endsWith('"')) {
-        defaultValue = defaultValue.slice(1, -1);
-      }
-
-      envVars.push({
-        key,
-        defaultValue,
-        description: [...commentBuffer],
-        required: true, // Info: (20260116 - Luphia) Assume all in example are required
-      });
-      commentBuffer = [];
-    }
+  if (error) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-4">
+          <ServerCrash className="h-16 w-16 text-rose-500" />
+          <h2 className="text-xl font-bold text-slate-800">
+            {t("admin_setup.page.fatal")}
+          </h2>
+          <div className="max-w-sm rounded-xl bg-rose-50 p-4 text-sm text-rose-700">
+            <p className="mb-2 font-semibold">
+              {t("admin_setup.page.fatal_desc")}
+            </p>
+            <code className="block rounded border border-rose-100 bg-white/50 p-2 font-mono text-xs break-all">
+              {error}
+            </code>
+          </div>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-2 rounded-lg bg-slate-800 px-6 py-2.5 font-medium text-white transition hover:bg-slate-700"
+          >
+            {t("admin_setup.page.retry")}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="relative isolate min-h-screen flex flex-col items-center justify-center px-6 py-12 lg:px-8 bg-white overflow-hidden">
-      {/* Info: (20260116 - Luphia) Background Gradients from Hero */}
+    <div className="relative flex h-screen flex-col items-center overflow-hidden bg-slate-50 px-4 py-4 font-sans sm:py-6">
       <div
-        className="absolute inset-x-0 -top-40 -z-10 transform-gpu overflow-hidden blur-3xl sm:-top-80"
+        className="absolute inset-x-0 -top-40 -z-10 transform-gpu overflow-hidden opacity-30 blur-3xl"
         aria-hidden="true"
       >
-        <div
-          className="relative left-[calc(50%-11rem)] aspect-[1155/678] w-[36.125rem] -translate-x-1/2 rotate-[30deg] bg-gradient-to-tr from-[#ff8c00] to-[#ffda44] opacity-30 sm:left-[calc(50%-30rem)] sm:w-[72.1875rem]"
-          style={{
-            clipPath:
-              'polygon(74.1% 44.1%, 100% 61.6%, 97.5% 26.9%, 85.5% 0.1%, 80.7% 2%, 72.5% 32.5%, 60.2% 62.4%, 52.4% 68.1%, 47.5% 58.3%, 45.2% 34.5%, 27.5% 76.7%, 0.1% 64.9%, 17.9% 100%, 27.6% 76.8%, 76.1% 97.7%, 74.1% 44.1%)',
-          }}
-        />
+        <div className="relative left-[calc(50%-11rem)] aspect-[1155/678] w-[36.125rem] -translate-x-1/2 rotate-[30deg] bg-gradient-to-br from-orange-400 to-amber-200 sm:left-[calc(50%-30rem)] sm:w-[72.1875rem]" />
       </div>
 
-      <div className="w-full max-w-3xl rounded-2xl bg-white/80 backdrop-blur-sm p-8 shadow-2xl ring-1 ring-gray-900/10">
-        <SetupForm envVars={envVars} />
+      <div className="flex h-full min-h-0 w-full max-w-6xl flex-col gap-4 sm:gap-6">
+        <WizardHeader progressPercentage={progressPercentage} />
+
+        <div className="flex min-h-0 w-full flex-1 flex-col gap-4 pb-4 sm:gap-6 lg:grid lg:grid-cols-12 lg:items-start lg:pb-0">
+          <WizardSidebar
+            steps={STEPS}
+            activeTab={activeTab}
+            currentStep={step}
+            onTabClick={setActiveTab}
+            isLockedMode={isLockedMode}
+          />
+
+          <div className="custom-scrollbar relative z-10 flex w-full flex-1 flex-col overflow-y-auto rounded-2xl border border-slate-200 bg-white lg:col-span-8 lg:h-full">
+            <div
+              key={`steps-container-${resetKey}`}
+              className="flex h-full min-h-[500px] flex-1 flex-col p-4 sm:p-6 lg:min-h-0"
+            >
+              {STEPS.map(({ id, component: Component }) => {
+                if (!Component) return null;
+                return (
+                  <div
+                    key={id}
+                    className={`h-full ${activeTab === id ? "block" : "hidden"}`}
+                  >
+                    <Component
+                      step={id}
+                      isActive={step === id && activeTab === id}
+                      isCompleted={step > id}
+                      onNext={
+                        id === STEPS.length
+                          ? () => {
+                              setStep((s) => (s === id ? id + 1 : s));
+                            }
+                          : () => handleNext(id)
+                      }
+                      onReset={isLockedMode ? handleResetClick : undefined}
+                      envData={envData}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div
-        className="absolute inset-x-0 top-[calc(100%-13rem)] -z-10 transform-gpu overflow-hidden blur-3xl sm:top-[calc(100%-30rem)]"
-        aria-hidden="true"
-      >
-        <div
-          className="relative left-[calc(50%+3rem)] aspect-[1155/678] w-[36.125rem] -translate-x-1/2 bg-gradient-to-tr from-[#ff8c00] to-[#ffda44] opacity-30 sm:left-[calc(50%+36rem)] sm:w-[72.1875rem]"
-          style={{
-            clipPath:
-              'polygon(74.1% 44.1%, 100% 61.6%, 97.5% 26.9%, 85.5% 0.1%, 80.7% 2%, 72.5% 32.5%, 60.2% 62.4%, 52.4% 68.1%, 47.5% 58.3%, 45.2% 34.5%, 27.5% 76.7%, 0.1% 64.9%, 17.9% 100%, 27.6% 76.8%, 76.1% 97.7%, 74.1% 44.1%)',
-          }}
-        />
-      </div>
+      <ConfirmModal
+        isOpen={isResetModalOpen}
+        onClose={() => setIsResetModalOpen(false)}
+        title={t("admin_setup.header.restart_title")}
+        message={t("admin_setup.header.restart_desc")}
+        confirmText={t("admin_setup.header.reset")}
+        cancelText={t("common.cancel")}
+        onConfirm={handleConfirmReset}
+      />
     </div>
   );
 }

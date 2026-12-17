@@ -1,65 +1,69 @@
-import { TaskGenerator, ITaskDefinition } from '@/lib/worker/task.generator';
-import { COMPANY as ECQ } from '@/constants/prompts/company/ecq';
-import { COMPANY as ERE } from '@/constants/prompts/company/ere';
-import { COMPANY as GDI } from '@/constants/prompts/company/gdi';
-import { COMPANY as GES } from '@/constants/prompts/company/ges';
-import { COMPANY as MMP } from '@/constants/prompts/company/mmp';
-import { COMPANY as SRR } from '@/constants/prompts/company/srr';
-import { COMPANY as TPM } from '@/constants/prompts/company/tpm';
-import { COMPANY as UEE } from '@/constants/prompts/company/uee';
-import { COMPANY as FINAL } from '@/constants/prompts/company/final';
+import {
+  IMissionParams,
+  IMissionDefinition,
+} from "@/lib/worker/mission.interface";
+import { generateIrscMission } from "@/lib/worker/mission_generators/irsc.generator";
+import { generateDocumentParsingMission } from "@/lib/worker/mission_generators/document.generator";
+import { generateJournalCorrectionMission } from "@/lib/worker/mission_generators/journal_correction.generator";
+import { generateAiConsultingMission } from "@/lib/worker/mission_generators/ai_consulting.generator";
+import { generateMission as generateMarketTrends } from "@/lib/worker/mission_generators/market_trends.generator";
+import { generateMission as generateIndustryDevelopment } from "@/lib/worker/mission_generators/industry_development.generator";
+import { generateMission as generateFinancialProductRating } from "@/lib/worker/mission_generators/financial_product_rating.generator";
+import { generateMission as generateCarbonHealthCheck } from "@/lib/worker/mission_generators/carbon_health_check.generator";
+import { generateMission as generateNetZeroEmissions } from "@/lib/worker/mission_generators/net_zero_emissions.generator";
+import { generateMission as generateBalanceSheet } from "@/lib/worker/mission_generators/balance_sheet.generator";
+import { generateMission as generateCashFlow } from "@/lib/worker/mission_generators/cash_flow.generator";
+import { generateMission as generateIncomeStatement } from "@/lib/worker/mission_generators/income_statement.generator";
+import { generateMission as generateFinancialCompliance } from "@/lib/worker/mission_generators/financial_compliance.generator";
+import { generateMission as generateFinancialHealth } from "@/lib/worker/mission_generators/financial_health.generator";
+import { generateCertificateAnalysisMission } from "@/lib/worker/mission_generators/certificate_analysis.generator";
+import { generateTransportationCarbonFootprintMission } from "@/lib/worker/mission_generators/transportation_carbon_footprint.generator";
 
-export interface IMissionParams {
-  category: string;
-  periodType: string;
-  periodValue: string;
-  year: number;
-}
+export * from "@/lib/worker/mission.interface";
 
-export interface IMissionDefinition {
-  name: string;
-  tasks: ITaskDefinition[];
-}
+// Info: (20260406 - Luphia) Type alias for our generator signature
+export type MissionGeneratorFn = (
+  params: IMissionParams,
+) => IMissionDefinition | null;
+
+const GENERATOR_MAP: Record<string, MissionGeneratorFn> = {
+  // Info: (20260406 - Luphia) Special independent generators
+  irsc: generateIrscMission,
+  document_parsing: generateDocumentParsingMission,
+  journal_correction: generateJournalCorrectionMission,
+  ai_consulting: generateAiConsultingMission,
+  certificate_analysis: generateCertificateAnalysisMission,
+  transportation_carbon_footprint: generateTransportationCarbonFootprintMission,
+
+  // Info: (20260406 - Luphia) External generators
+  market_trends: generateMarketTrends,
+  industry_development: generateIndustryDevelopment,
+  financial_product_rating: generateFinancialProductRating,
+  carbon_health_check: generateCarbonHealthCheck,
+  net_zero_emissions: generateNetZeroEmissions,
+
+  // Info: (20260406 - Luphia) Internal generators
+  balance_sheet: generateBalanceSheet,
+  cash_flow: generateCashFlow,
+  income_statement: generateIncomeStatement,
+  financial_compliance: generateFinancialCompliance,
+  financial_health: generateFinancialHealth,
+};
 
 export class MissionGenerator {
-  // Info: (20260130 - Luphia) Remove async as it's just structural generation
   generateMission(params: IMissionParams): IMissionDefinition | null {
-    if (params.category === 'irsc') {
-      const taskGenerator = new TaskGenerator();
-      const targetInfo = `Target Company: ${params.periodValue} (Fiscal Year: ${params.year})`;
-      const tasks: ITaskDefinition[] = [];
+    if (!params.category) return null;
 
-      const promptMap = [
-        { key: 'ECQ', prompt: ECQ },
-        { key: 'MMP', prompt: MMP },
-        { key: 'UEE', prompt: UEE },
-        { key: 'GDI', prompt: GDI },
-        { key: 'TPM', prompt: TPM },
-        { key: 'SRR', prompt: SRR },
-        { key: 'ERE', prompt: ERE },
-        { key: 'GES', prompt: GES },
-      ];
-
-      // Info: (20260130 - Luphia) 1. Parallel Analysis Tasks (Order 0)
-      promptMap.forEach(item => {
-        tasks.push(taskGenerator.generateTask(item.key, item.prompt, targetInfo, 0));
-      });
-
-      // Info: (20260130 - Luphia) 2. Final Synthesis Task (Order 1)
-      // Note: The prompt for FINAL depends on the inputs of previous tasks. 
-      // Since we are not executing here, we save the raw template. 
-      // The Executor will need to handle the prompt interpolation using results from Order 0 tasks.
-      tasks.push(taskGenerator.generateTask('FINAL', FINAL, targetInfo, 1));
-
-      return {
-        name: `IRSC Analysis - ${params.periodValue}`,
-        tasks
-      };
+    const generatorFn = GENERATOR_MAP[params.category.toLowerCase()];
+    if (generatorFn) {
+      return generatorFn(params);
     }
 
+    console.warn(
+      `[MissionGenerator] No generator found for category: ${params.category}`,
+    );
     return null;
   }
 }
 
 export const missionGenerator = new MissionGenerator();
-

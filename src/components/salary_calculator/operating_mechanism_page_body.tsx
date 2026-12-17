@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, FC } from "react";
+
 import { useTranslation } from "@/i18n/i18n_context";
 import CalculatorHeader from "@/components/salary_calculator/calculator_header";
 import { timestampToString } from "@/lib/utils/common";
@@ -11,7 +12,7 @@ interface IOperatingMechanismData {
   content: string;
 }
 
-const OperatingMechanismContent: React.FC = () => {
+const OperatingMechanismContent: FC = () => {
   const { t } = useTranslation();
 
   const [data, setData] = useState<IOperatingMechanismData | null>(null);
@@ -65,10 +66,10 @@ const OperatingMechanismContent: React.FC = () => {
     <div className="flex flex-col items-stretch p-5 lg:p-[80px]">
       {/* Info: (20251112 - Julian) Title & Version */}
       <div className="flex flex-col items-center gap-1">
-        <h1 className="text-center text-xl font-semibold text-text-neutral-primary">
+        <h1 className="text-text-neutral-primary text-center text-xl font-semibold">
           {t("calculator.operating_mechanism.main_title")}
         </h1>
-        <p className="text-xs font-normal text-text-neutral-tertiary">
+        <p className="text-text-neutral-tertiary text-xs font-normal">
           {subtitle}
         </p>
       </div>
@@ -79,9 +80,9 @@ const OperatingMechanismContent: React.FC = () => {
   );
 };
 
-const OperatingMechanismPageBody: React.FC = () => {
+const OperatingMechanismPageBody: FC = () => {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-surface-neutral-main-background">
+    <main className="bg-surface-neutral-main-background min-h-screen overflow-x-hidden">
       {/* Info: (20251112 - Julian) Header */}
       <CalculatorHeader />
 

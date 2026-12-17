@@ -1,0 +1,38 @@
+export const journal = {
+  title: "憑證管理",
+  detail_modal: {
+    title: "日記帳",
+    empty: "沒有日記帳內容",
+  },
+  summary: {
+    empty: "目前沒有日記帳資料",
+    today_count: "今日產生日記帳",
+    unit: "-",
+    pending: "待核對",
+    ai_confidence: "AI 平均信心度",
+  },
+  main_view: {
+    title: "憑證管理",
+    upload: "上傳憑證",
+    list: "憑證列表",
+    log: "異動紀錄",
+  },
+  log_view: {
+    title: "異動紀錄",
+    type: "異動項目",
+    record_time: "紀錄時間",
+    action_type: "操作類型",
+    operator: "操作人員",
+    journal_id: "憑證 ID",
+    empty: "暫無異動紀錄",
+    action_create: "新增",
+    action_update: "更新",
+    action_delete: "刪除",
+    unnamed_user: "未命名使用者",
+    copy_address: "點擊複製地址: {{address}}",
+    copy_id: "點擊複製憑證 ID: {{id}}",
+    filter_all_data: "全部資料",
+    filter_all_actions: "全部動作",
+    search_placeholder: "搜尋 ID、操作人員名稱...",
+  },
+};

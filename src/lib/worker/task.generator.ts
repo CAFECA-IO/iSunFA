@@ -1,3 +1,5 @@
+import { Schema } from "@google/generative-ai";
+
 // Info: (20260130 - Luphia) Task Definition Interface
 export interface ITaskDefinition {
   type: string;
@@ -6,21 +8,32 @@ export interface ITaskDefinition {
     key: string;
     prompt: string;
     context?: string;
+    responseSchema?: Schema;
+    files?: {
+      hash?: string;
+      id?: string;
+      mimeType?: string;
+      metadata?: string | object;
+    }[];
   };
 }
 
 export class TaskGenerator {
-  generateTask(key: string, prompt: string, context: string, order: number = 0): ITaskDefinition {
+  generateTask(
+    key: string,
+    prompt: string,
+    context: string,
+    order: number = 0,
+  ): ITaskDefinition {
     // Info: (20260130 - Luphia) Just return the logic definition, no execution
     return {
-      type: 'LLM_GENERATION',
+      type: "LLM_GENERATION",
       order,
       data: {
         key,
         prompt,
-        context
-      }
+        context,
+      },
     };
   }
 }
-

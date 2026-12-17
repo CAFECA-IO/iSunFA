@@ -1,8 +1,14 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import {
+  useRef,
+  useState,
+  useEffect,
+  ReactNode,
+  ChangeEvent,
+  DragEvent,
+} from "react";
 import { useRouter } from "next/navigation";
-import { request } from "@/lib/utils/request";
 import { uploadFile, ILariaMetadata } from "@/lib/file_operator";
 import {
   PlusIcon,
@@ -15,26 +21,16 @@ import {
 import { useTranslation } from "@/i18n/i18n_context";
 import { useAiContext } from "@/contexts/ai_context";
 import { useAuth } from "@/contexts/auth_context";
-import { IFile } from "@/interfaces/ai_talk";
-import { ApiCode } from "@/lib/utils/status";
+import { IFile } from "@/interfaces/ai_consulting";
 import LoginButton from "@/components/common/login_button";
 import ConfirmModal from "@/components/common/confirm_modal";
-import { IApiResponse } from "@/lib/utils/response";
+import PaymentConfirmModal from "@/components/common/payment_confirm_modal";
 import { FilePreview } from "@/components/common/file_preview";
-
-// Info: (20260213 - Julian) 將 File 轉換為 Base64 (不含 prefix)
-const fileToBase64 = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = () => {
-      const result = reader.result as string;
-      const base64 = result.split(",")[1];
-      resolve(base64);
-    };
-    reader.onerror = (error) => reject(error);
-  });
-};
+import { IOrderPayload } from "@/hooks/use_order_transaction";
+import { useAnalysisPayment } from "@/hooks/use_analysis_payment";
+import { ANALYSIS_CATEGORY } from "@/constants/analysis";
+import { AnalysisCostParams, getAnalysisCost } from "@/lib/analysis/pricing";
+import { ORDER_TYPE } from "@/constants/status";
 
 // Info: (20260302 - Julian) 目前先限制一次只能上傳一張圖片
 const FILE_LIMIT = 1;
@@ -47,14 +43,14 @@ export const AiChat = () => {
   const { user } = useAuth();
   const { isChatOpen, setIsChatOpen } = useAiContext();
 
-  const [files, setFiles] = useState<(IFile & { base64?: string })[]>([]);
+  const [files, setFiles] = useState<(IFile & { url?: string })[]>([]);
   const [localFiles, setLocalFiles] = useState<{ file: File; url: string }[]>(
     [],
   );
   const [confirmModal, setConfirmModal] = useState<{
     isOpen: boolean;
     title: string;
-    message: string | React.ReactNode;
+    message: string | ReactNode;
   }>({
     isOpen: false,
     title: "",
@@ -63,7 +59,18 @@ export const AiChat = () => {
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [question, setQuestion] = useState<string>("");
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Info: (20260813 - Luphia) 統一付款入口（設計書 §5.6）：團隊額度 / 個人點數兩種來源
+  const {
+    workflowStatus,
+    reset: resetPayment,
+    pay,
+    paymentSourceNode,
+    paysWithTeamQuota,
+    teamAvailableCredits,
+  } = useAnalysisPayment();
 
   // Info: (20260213 - Julian) 清除 Object URLs 避免記憶體洩漏
   useEffect(() => {
@@ -80,41 +87,53 @@ export const AiChat = () => {
   const isSubmitDisabled =
     !question.trim() || isSubmitting || localFiles.length > 0;
 
-  const handleSubmit = async () => {
+  const handleOpenPayment = () => {
     if (isSubmitDisabled || !user) return;
+    setIsPaymentModalOpen(true);
+    resetPayment();
+  };
 
+  const submitAiQuestion = async (params: { reportId?: string }) => {
     setIsSubmitting(true);
     try {
-      const data = await request<IApiResponse<{ threadId: string }>>(
-        "/api/v1/ai_talk/thread",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            question,
-            files,
-          }),
-        },
-      );
-
-      if (data.code === ApiCode.SUCCESS) {
+      if (params.reportId) {
         setQuestion("");
         setFiles([]);
         setLocalFiles([]);
 
-        // Info: (20260212 - Julian) 延遲 500 ms 後導向 /ai_consultation_room/{threadId} 頁面
+        // Info: (20260212 - Julian) 延遲 500 ms 後導向 /ai_consultation_room/{reportId} 頁面
         setTimeout(() => {
-          if (data.payload && data.payload.threadId) {
-            router.push(`/ai_consultation_room/${data.payload.threadId}`);
-          }
+          router.push(`/ai_consultation_room/${params.reportId}`);
         }, 500);
       } else {
-        console.error("Failed to create thread:", data.message);
+        console.error("Failed to acquire report ID from payment");
       }
     } catch (error) {
-      console.error("Error creating thread:", error);
+      console.error("Error redirecting:", error);
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handlePaymentConfirm = async () => {
+    const orderParams: AnalysisCostParams = {
+      category: ANALYSIS_CATEGORY.AI_CONSULTING,
+      question: question,
+      files: files.map((f) => f.hash),
+    };
+    const unitPrice = getAnalysisCost(orderParams);
+    const orderPayload: IOrderPayload = {
+      type: ORDER_TYPE.ANALYSIS,
+      data: orderParams,
+      items: [
+        {
+          name: t("ai_consultation_room.consultant_fee"),
+          unitPrice: unitPrice,
+          quantity: 1,
+        },
+      ],
+    };
+    await pay(orderPayload, 5, submitAiQuestion);
   };
 
   const processFiles = async (selectedFiles: FileList | null) => {
@@ -176,8 +195,9 @@ export const AiChat = () => {
             });
           });
 
-          // Info: (20260213 - Julian) 同時轉換為 base64 供 AI 使用
-          const base64 = await fileToBase64(file);
+          // Info: (20260418 - Luphia) Skip base64 generation here; the worker will download it from IPFS directly to minimize payload size.
+          // Info: (20260418 - Luphia) Keep the object URL for displaying thumbnails instead.
+          const urlToKeep = newLocalFiles[i].url;
           setFiles((prev) => [
             ...prev,
             {
@@ -188,14 +208,12 @@ export const AiChat = () => {
               mimeType: file.type,
               metadata: JSON.stringify(uploadResult.metadata),
               fileSize: file.size,
-              base64,
+              url: urlToKeep,
             },
           ]);
 
-          // Info: (20260213 - Julian) 上傳成功後移除本地預覽
+          // Info: (20260213 - Julian) 上傳成功後移除本地預覽區塊的顯示，但不再撤銷 url，以便下方卡片繼續作為縮圖預覽使用
           setLocalFiles((prev) => {
-            const target = prev.find((item) => item.file === file);
-            if (target) URL.revokeObjectURL(target.url);
             return prev.filter((item) => item.file !== file);
           });
         } catch (uploadError) {
@@ -207,22 +225,22 @@ export const AiChat = () => {
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
     processFiles(e.target.files);
     e.target.value = "";
   };
 
-  const onDragOver = (e: React.DragEvent) => {
+  const onDragOver = (e: DragEvent) => {
     e.preventDefault();
     setIsDragging(true);
   };
 
-  const onDragLeave = (e: React.DragEvent) => {
+  const onDragLeave = (e: DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
   };
 
-  const onDrop = (e: React.DragEvent) => {
+  const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     processFiles(e.dataTransfer.files);
@@ -248,10 +266,11 @@ export const AiChat = () => {
       <button
         onClick={() => fileInputRef.current?.click()}
         disabled={isUploadDisabled}
-        className={`w-full p-3 flex items-center justify-center gap-2 border-2 border-dashed outline-none rounded-2xl transition-all disabled:bg-gray-200 disabled:text-gray-500 ${isDragging
-          ? "border-orange-500 bg-orange-50 text-orange-600 scale-[1.02] shadow-md"
-          : "border-gray-200 text-gray-500 enabled:hover:border-orange-300 enabled:hover:text-orange-500 enabled:hover:bg-orange-50/50"
-          }`}
+        className={`flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-3 transition-all outline-none disabled:bg-gray-200 disabled:text-gray-500 ${
+          isDragging
+            ? "scale-[1.02] border-orange-500 bg-orange-50 text-orange-600 shadow-md"
+            : "border-gray-200 text-gray-500 enabled:hover:border-orange-300 enabled:hover:bg-orange-50/50 enabled:hover:text-orange-500"
+        }`}
       >
         {isUploadDisabled ? (
           <p className="text-sm text-gray-500">
@@ -277,12 +296,13 @@ export const AiChat = () => {
 
       <button
         id="ai-chat-submit"
-        onClick={handleSubmit}
+        onClick={handleOpenPayment}
         disabled={isSubmitDisabled}
-        className={`w-full py-4 font-bold rounded-2xl shadow-lg transition-all flex items-center justify-center ${isSubmitDisabled
-          ? "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
-          : "bg-orange-600 hover:bg-orange-500 text-white shadow-orange-200 active:scale-[0.98] hover:-translate-y-0.5"
-          }`}
+        className={`flex w-full items-center justify-center rounded-2xl py-4 font-bold shadow-lg transition-all ${
+          isSubmitDisabled
+            ? "cursor-not-allowed bg-gray-200 text-gray-400 shadow-none"
+            : "bg-orange-600 text-white shadow-orange-200 hover:-translate-y-0.5 hover:bg-orange-500 active:scale-[0.98]"
+        }`}
       >
         {isSubmitting ? (
           <Loader2 size={24} className="animate-spin" />
@@ -292,21 +312,22 @@ export const AiChat = () => {
       </button>
     </>
   ) : (
-    <LoginButton label="Please login to use the AI chat" />
+    <LoginButton label={t("ai_consultation_room.login_to_use")} />
   );
 
   return (
     <div
-      className={`fixed right-6 bottom-24 z-50 transition-all duration-500 cubic-bezier(0.4, 0, 0.2, 1) bg-white border-2 border-orange-400 shadow-[0_20px_50px_rgba(234,88,12,0.15)] flex flex-col overflow-hidden ${isChatOpen
-        ? "w-80 h-[500px] p-6 rounded-3xl"
-        : "w-16 h-16 p-0 rounded-full hover:scale-110 active:scale-95 items-center justify-center hover:bg-orange-50"
-        }`}
+      className={`cubic-bezier(0.4, 0, 0.2, 1) fixed right-6 bottom-24 z-50 flex flex-col overflow-hidden border-2 border-orange-400 bg-white shadow-[0_20px_50px_rgba(234,88,12,0.15)] transition-all duration-500 ${
+        isChatOpen
+          ? "h-[500px] w-80 rounded-3xl p-6"
+          : "h-16 w-16 items-center justify-center rounded-full p-0 hover:scale-110 hover:bg-orange-50 active:scale-95"
+      }`}
     >
       {!isChatOpen && (
         <button
           type="button"
           onClick={() => setIsChatOpen(true)}
-          className="absolute inset-0 w-full h-full rounded-full z-10"
+          className="absolute inset-0 z-10 h-full w-full rounded-full"
           aria-label={t("ai_consultation_room.open_chat")}
         />
       )}
@@ -315,10 +336,10 @@ export const AiChat = () => {
       >
         {isChatOpen && (
           <div className="flex items-center gap-2">
-            <div className="p-2 bg-orange-100 rounded-lg">
+            <div className="rounded-lg bg-orange-100 p-2">
               <Bot size={20} className="text-orange-600" />
             </div>
-            <h2 className="text-lg font-bold text-gray-800 whitespace-nowrap">
+            <h2 className="text-lg font-bold whitespace-nowrap text-gray-800">
               {t("ai_consultation_room.title")}
             </h2>
           </div>
@@ -331,8 +352,9 @@ export const AiChat = () => {
               setIsChatOpen(false);
             }
           }}
-          className={`text-orange-500 transition-all duration-300 ${isChatOpen ? "p-2 hover:bg-gray-100 rounded-full" : "p-0"
-            }`}
+          className={`text-orange-500 transition-all duration-300 ${
+            isChatOpen ? "rounded-full p-2 hover:bg-gray-100" : "p-0"
+          }`}
           aria-label={
             isChatOpen
               ? t("ai_consultation_room.close_chat")
@@ -353,7 +375,7 @@ export const AiChat = () => {
       </div>
 
       <div
-        className={`overflow-y-auto overflow-x-hidden flex-col h-full ${isChatOpen ? "flex" : "hidden"}`}
+        className={`h-full flex-col overflow-x-hidden overflow-y-auto ${isChatOpen ? "flex" : "hidden"}`}
       >
         <div
           onDragOver={onDragOver}
@@ -361,9 +383,9 @@ export const AiChat = () => {
           onDrop={onDrop}
           role="region"
           aria-label="File Upload Drop Zone"
-          className={`transition-all duration-300 ease-in-out flex flex-col gap-4 flex-1 ${isChatOpen ? "opacity-100 h-fit mt-6" : "opacity-0 h-0"}`}
+          className={`flex flex-1 flex-col gap-4 transition-all duration-300 ease-in-out ${isChatOpen ? "mt-6 h-fit opacity-100" : "h-0 opacity-0"}`}
         >
-          <div className="flex-1 h-full space-y-4 pr-1 flex flex-col items-center">
+          <div className="flex h-full flex-1 flex-col items-center space-y-4 pr-1">
             <div className="relative w-full">
               <textarea
                 id="ai-question-input"
@@ -371,26 +393,26 @@ export const AiChat = () => {
                 placeholder={t("ai_consultation_room.input_placeholder")}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                className="w-full h-36 p-4 outline-none bg-gray-50 border-2 border-transparent focus:border-orange-200 rounded-2xl text-sm text-gray-800 transition-all resize-none shadow-inner"
+                className="h-36 w-full resize-none rounded-2xl border-2 border-transparent bg-gray-50 p-4 text-sm text-gray-800 shadow-inner transition-all outline-none focus:border-orange-200"
               />
             </div>
 
             {/* Info: (20260213 - Julian) 顯示本地預覽 */}
             {(localFiles.length > 0 || files.length > 0) && (
-              <div className="flex w-full overflow-x-auto gap-2 py-1">
+              <div className="flex w-full gap-2 overflow-x-auto py-1">
                 {localFiles.map((item, index) => (
                   <div
                     key={`local-${index}`}
-                    className="group shrink-0 w-16 h-16 relative rounded-xl border border-orange-200 bg-orange-50 flex items-center justify-center shadow-sm"
+                    className="group relative flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-orange-200 bg-orange-50 shadow-sm"
                   >
-                    <div className="w-full h-full relative rounded-xl overflow-hidden opacity-60">
+                    <div className="relative h-full w-full overflow-hidden rounded-xl opacity-60">
                       <FilePreview
                         file={{
                           filename: item.file.name,
                           mimeType: item.file.type,
                         }}
                         url={item.url}
-                        className="object-cover w-full h-full pointer-events-none"
+                        className="pointer-events-none h-full w-full object-cover"
                       />
                       <div className="absolute inset-0 flex items-center justify-center">
                         <Loader2
@@ -404,22 +426,22 @@ export const AiChat = () => {
                 {files.map((file) => (
                   <div
                     key={file.id}
-                    className="group shrink-0 w-16 h-16 relative rounded-xl border border-gray-100 bg-gray-50 flex items-center justify-center shadow-sm"
+                    className="group relative flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-gray-50 shadow-sm"
                   >
-                    <div className="w-full h-full relative rounded-xl overflow-hidden">
+                    <div className="relative h-full w-full overflow-hidden rounded-xl">
                       <FilePreview
                         file={{
                           filename: file.fileName ?? "",
                           mimeType: file.mimeType,
                         }}
                         base64={file.base64}
-                        className="object-cover w-full h-full pointer-events-none"
+                        className="pointer-events-none h-full w-full object-cover"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => removeFile(file.id)}
-                      className="absolute -top-1 -right-1 bg-black/50 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                      className="absolute -top-1 -right-1 z-10 rounded-full bg-black/50 p-1 text-white opacity-0 transition-opacity group-hover:opacity-100"
                       aria-label="刪除文件"
                     >
                       <X size={10} />
@@ -432,7 +454,7 @@ export const AiChat = () => {
             {displayedButtons}
           </div>
 
-          <p className="text-[11px] text-gray-400 leading-relaxed text-center px-4">
+          <p className="px-4 text-center text-[11px] leading-relaxed text-gray-400">
             {t("ai_consultation_room.disclaimer")}
           </p>
         </div>
@@ -445,6 +467,34 @@ export const AiChat = () => {
         title={confirmModal.title}
         message={confirmModal.message}
         confirmText={t("common.close")}
+      />
+
+      {/* Info: (20260408 - Luphia) Payment Confirmation Modal */}
+      <PaymentConfirmModal
+        extraContent={paymentSourceNode}
+        paidByTeamQuota={paysWithTeamQuota}
+        teamAvailableCredits={teamAvailableCredits}
+        isOpen={isPaymentModalOpen}
+        onClose={() => {
+          if (
+            workflowStatus === "error" ||
+            workflowStatus === "payment_success"
+          ) {
+            resetPayment();
+            setIsPaymentModalOpen(false);
+          } else if (workflowStatus === "idle") {
+            setIsPaymentModalOpen(false);
+          }
+        }}
+        onConfirm={handlePaymentConfirm}
+        cost={5}
+        items={[
+          {
+            label: t("ai_consultation_room.consultant_fee"),
+            value: t("ai_consultation_room.ask_ai"),
+          },
+        ]}
+        status={workflowStatus}
       />
     </div>
   );
