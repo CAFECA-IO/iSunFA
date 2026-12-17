@@ -1,0 +1,120 @@
+# Info: (20261217 - Luphia) iSunFA 的 Caloud 部署定義。Caloud 會直接採用這份檔案，不自動解析。
+#
+# 路徑以儲存庫根目錄為準。對外服務是 `web`（nginx），它把請求分給 `app`（Next.js + worker）
+# 與 `chatroom`（Centrifugo）。完整說明、需要設定的變數與限制見 documents/deployment/caloud.md。
+#
+# 秘密值的來源：
+# - ${CALOUD_DB_PASSWORD}、${CALOUD_GEN_*}：Caloud 在第一次部署時產生並加密保存，之後沿用
+# - AIHUB_API_KEY 等：在 Caloud 專案頁「環境變數」填寫（只寫不讀）
+# 一律寫成 ${VAR:-}：PR 驗證不注入任何變數，compose 不能因為缺值而解析失敗。
+
+services:
+  web:
+    build:
+      context: .caloud/edge
+    expose:
+      - "80"
+    depends_on:
+      - app
+      - chatroom
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
+        NEXT_PUBLIC_GA_MEASUREMENT_ID: ${NEXT_PUBLIC_GA_MEASUREMENT_ID:-}
+        NEXT_PUBLIC_MAPTILER_KEY: ${NEXT_PUBLIC_MAPTILER_KEY:-}
+    expose:
+      - "3000"
+    environment:
+      ISUNFA_DEPLOY_MODE: caloud
+      PORT: "3000"
+      DATABASE_URL: postgresql://isunfa:${CALOUD_DB_PASSWORD}@postgres:5432/isunfa?schema=public
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: isunfa
+      POSTGRES_USER: isunfa
+      POSTGRES_PASSWORD: ${CALOUD_DB_PASSWORD}
+      # Info: (20261217 - Luphia) 保護 DB 內秘密與託管錢包的主密鑰；遺失 = 那些資料永久解不開，請勿「重新產生」
+      SECRET_VAULT_MASTER_KEY: ${CALOUD_GEN_SECRET_VAULT_MASTER_KEY}
+      # Info: (20261217 - Luphia) 由種子導出 DeWT 私鑰（scripts/caloud/derive_dewt_key.mjs）；重新產生 = 所有人重新登入
+      DEWT_KEY_SEED: ${CALOUD_GEN_DEWT_KEY_SEED}
+      # Info: (20261217 - Luphia) 模型改經 AIHub（src/lib/llm/aihub_client.ts）
+      AIHUB_API_KEY: ${AIHUB_API_KEY:-}
+      AIHUB_MODEL: ${AIHUB_MODEL:-google/gemini-3.8-flash}
+      AIHUB_BASE_URL: ${AIHUB_BASE_URL:-https://aihub.caloud.tw/v1}
+      STORAGE_DOMAIN: ${STORAGE_DOMAIN:-http://storage:10014}
+      CHATROOM_URL: http://chatroom:8000
+      CENTRIFUGO_API_KEY: ${CALOUD_GEN_CENTRIFUGO_API_KEY}
+      # Info: (20261217 - Luphia) 以下為選填的系統設定（未簽章的部署由 env 讀取，見 system_setting.service）
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      OEN_ACCESS_TOKEN: ${OEN_ACCESS_TOKEN:-}
+      OEN_MERCHANT_ID: ${OEN_MERCHANT_ID:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      HR_PII_KEY_V1: ${HR_PII_KEY_V1:-}
+      HR_PII_BLIND_INDEX_PEPPER: ${HR_PII_BLIND_INDEX_PEPPER:-}
+      OSRM_ROUTER_URL: ${OSRM_ROUTER_URL:-}
+    volumes:
+      # Info: (20261217 - Luphia) 執行期會寫入的目錄：任務與議題的檔案狀態機、報告輸出、觀測站資料、向量庫
+      - app-missions:/app/missions
+      - app-issues:/app/issues
+      - app-reports:/app/reports
+      - app-data:/app/data
+      - app-lancedb:/app/.lancedb_data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      storage:
+        condition: service_started
+      chatroom:
+        condition: service_started
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: isunfa
+      POSTGRES_PASSWORD: ${CALOUD_DB_PASSWORD}
+      POSTGRES_DB: isunfa
+    volumes:
+      - database-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U isunfa -d isunfa"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Info: (20261217 - Luphia) 檔案儲存（IPFS + SwarmStorage），與自架的 docker-compose.yml 相同映像
+  storage:
+    build:
+      context: dockerfiles/storage
+    expose:
+      - "10014"
+    volumes:
+      - storage-data:/root/.ipfs
+
+  chatroom:
+    image: centrifugo/centrifugo:v5
+    command: centrifugo --client_insecure --api_insecure
+    expose:
+      - "8000"
+    environment:
+      CENTRIFUGO_TOKEN_HMAC_SECRET_KEY: ${CALOUD_GEN_CENTRIFUGO_HMAC_SECRET}
+      CENTRIFUGO_API_KEY: ${CALOUD_GEN_CENTRIFUGO_API_KEY}
+      # Info: (20261217 - Luphia) 只允許本服務的網址連 websocket；取不到時退回不限制（與 --client_insecure 的現況一致）
+      CENTRIFUGO_ALLOWED_ORIGINS: ${CALOUD_ORIGIN:-*}
+
+volumes:
+  app-missions: {}
+  app-issues: {}
+  app-reports: {}
+  app-data: {}
+  app-lancedb: {}
+  database-data: {}
+  storage-data: {}

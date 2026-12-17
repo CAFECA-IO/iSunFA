@@ -38,6 +38,9 @@ import { recordLlmUsage } from "@/lib/llm/usage_scope";
 import { SystemSettingKey } from "@/constants/system_setting";
 import { systemSettingService } from "@/services/system_setting.service";
 import type { IFaithHistoryTurn } from "@/lib/faith_memory/short_term";
+import { AihubClient } from "@/lib/llm/aihub_client";
+import { resolveAihubConfig, type IAihubConfig } from "@/lib/llm/aihub_config";
+import type { ILlmRawResult } from "@/interfaces/llm_backend";
 
 // Info: (20260714 - Tzuhan) 結構化聊天回覆: readyParagraphId 已通過白名單裁決(非法/none 一律為 null)
 // Info: (20260716 - Tzuhan) #6518:extraction 為已裁決的事實萃取(壞欄位逐筆丟棄),null = 本輪無可萃取
@@ -347,10 +350,32 @@ export interface IChatGenerationOptions {
 export interface IChatServiceOptions {
   // Info: (20260812 - Luphia) false = 這個節點不得存取主資料庫（見 allowSystemSettings 欄位註解）
   allowSystemSettings?: boolean;
+  /**
+   * Info: (20261217 - Luphia) 明確指定 AIHub 連線參數（或 null = 明確不用 AIHub）。
+   * 不給（undefined）時從 `process.env` 解析。mission executor 用它傳入「自己那份環境」的設定，
+   * 而不是讓 ChatService 去讀全域環境（見 resolveAihub）。
+   */
+  aihub?: IAihubConfig | null;
+}
+
+/**
+ * Info: (20261217 - Luphia) Google SDK 的回應收斂成兩個後端共用的形狀（見 interfaces/llm_backend）。
+ * `text` 維持延遲求值：SDK 的 text() 在內容被擋下時才拋錯，求值時機與原本相同。
+ */
+function fromGeminiResult(result: GenerateContentResult): ILlmRawResult {
+  const response = result.response;
+  return {
+    text: () => response.text(),
+    finishReason: response.candidates?.[0]?.finishReason,
+    usageMetadata: response.usageMetadata,
+  };
 }
 
 export class ChatService {
   private genAI: GoogleGenerativeAI | null = null;
+  // Info: (20261217 - Luphia) AIHub 後端（有設定時取代 Google SDK 直連，見 resolveAihub）
+  private aihub: AihubClient | null = null;
+  private readonly aihubOption?: IAihubConfig | null;
   private modelName: string = DEFAULT_GEMINI_MODEL;
   private readonly explicitApiKey?: string;
 
@@ -395,6 +420,34 @@ export class ChatService {
   constructor(apiKey?: string, options?: IChatServiceOptions) {
     this.explicitApiKey = apiKey;
     this.allowSystemSettings = options?.allowSystemSettings ?? true;
+    this.aihubOption = options?.aihub;
+  }
+
+  /**
+   * Info: (20261217 - Luphia) 決定是否走 AIHub。優先序：
+   * 1. 建構子明確給的 AIHub 設定（`options.aihub`；null 代表明確不用）；
+   * 2. 建構子明確給了 Gemini 金鑰 → 呼叫端指定直連 Google，不改道；
+   * 3. 環境變數有 `AIHUB_API_KEY` → AIHub；
+   * 4. 都沒有 → 回 null，沿用原本的 Gemini 解析（系統設定 > 環境變數）。
+   *
+   * AIHub 的設定只讀環境（不查資料庫），所以這一步不會破壞 executor「零 DB 存取」的隔離。
+   */
+  private resolveAihub(): AihubClient | null {
+    if (this.aihub) return this.aihub;
+
+    let config: IAihubConfig | null;
+    if (this.aihubOption !== undefined) {
+      config = this.aihubOption;
+    } else if (this.explicitApiKey) {
+      config = null;
+    } else {
+      config = resolveAihubConfig(process.env);
+    }
+    if (!config) return null;
+
+    this.aihub = new AihubClient(config);
+    this.modelName = config.model;
+    return this.aihub;
   }
 
   /**
@@ -492,17 +545,17 @@ export class ChatService {
    * 兩者皆未提供時行為與裸呼叫完全相同 — executor 與既有呼叫端零改變。
    */
   private async invokeGuarded(
-    exec: () => Promise<GenerateContentResult>,
+    exec: () => Promise<ILlmRawResult>,
     guards: {
       timeoutMs?: number;
       taskKey?: LlmTaskKeyEnum;
       modelName: string;
     },
-  ): Promise<GenerateContentResult> {
+  ): Promise<ILlmRawResult> {
     const { timeoutMs, taskKey, modelName } = guards;
     const startedAt = Date.now();
 
-    const race = async (): Promise<GenerateContentResult> => {
+    const race = async (): Promise<ILlmRawResult> => {
       if (!timeoutMs) return exec();
       /**
        * Info: (20260716 - Tzuhan) SDK 呼叫無法真正中斷，逾時後仍在背景執行
@@ -535,12 +588,12 @@ export class ChatService {
        * 不在捕捉範圍內時 recordLlmUsage 是 no-op，executor 與既有呼叫端零影響。
        */
       recordLlmUsage({
-        inputTokens: result.response.usageMetadata?.promptTokenCount ?? 0,
-        outputTokens: result.response.usageMetadata?.candidatesTokenCount ?? 0,
-        totalTokens: result.response.usageMetadata?.totalTokenCount ?? 0,
+        inputTokens: result.usageMetadata?.promptTokenCount ?? 0,
+        outputTokens: result.usageMetadata?.candidatesTokenCount ?? 0,
+        totalTokens: result.usageMetadata?.totalTokenCount ?? 0,
       });
       if (taskKey) {
-        const usage = result.response.usageMetadata;
+        const usage = result.usageMetadata;
         logger.info("llm sync usage", {
           taskKey,
           model: modelName,
@@ -586,9 +639,7 @@ export class ChatService {
     parts: Part[],
     options?: IChatGenerationOptions,
   ): Promise<{ text: string; usage: ILlmUsage }> {
-    // Info: (20260809 - Luphia) 先解析用戶端，this.modelName 才會是設定後的值
-    const genAI = await this.ensureClient();
-    const modelName = options?.modelName || this.modelName;
+    const aihub = this.resolveAihub();
     const generationConfig: GenerationConfig = {};
 
     if (options?.temperature !== undefined) {
@@ -604,37 +655,56 @@ export class ChatService {
       generationConfig.responseSchema = options.responseSchema;
     }
 
-    const modelOptions: ModelParams = {
-      model: modelName,
-      generationConfig,
-    };
+    let modelName: string;
+    let exec: () => Promise<ILlmRawResult>;
 
-    if (options?.tools && options.tools.length > 0) {
-      modelOptions.tools = options.tools;
+    if (aihub) {
+      // Info: (20261217 - Luphia) AIHub：同一份 Gemini 形狀的請求，由 AihubClient 轉成 OpenAI 格式
+      modelName = aihub.resolveModel(options?.modelName);
+      exec = () =>
+        aihub.generate({
+          model: modelName,
+          contents: [{ role: "user", parts }],
+          generationConfig,
+          tools: options?.tools,
+          signal: options?.signal,
+        });
+    } else {
+      // Info: (20260809 - Luphia) 先解析用戶端，this.modelName 才會是設定後的值
+      const genAI = await this.ensureClient();
+      modelName = options?.modelName || this.modelName;
+
+      const modelOptions: ModelParams = {
+        model: modelName,
+        generationConfig,
+      };
+
+      if (options?.tools && options.tools.length > 0) {
+        modelOptions.tools = options.tools;
+      }
+
+      const model = genAI.getGenerativeModel(modelOptions);
+
+      // Info: (20260720 - Julian) 有 signal 才帶 requestOptions，讓底層 fetch 可被中止
+      const requestOptions = options?.signal
+        ? { signal: options.signal }
+        : undefined;
+
+      exec = async () =>
+        fromGeminiResult(await model.generateContent(parts, requestOptions));
     }
 
-    const model = genAI.getGenerativeModel(modelOptions);
-
-    // Info: (20260720 - Julian) 有 signal 才帶 requestOptions，讓底層 fetch 可被中止
-    const requestOptions = options?.signal
-      ? { signal: options.signal }
-      : undefined;
-
     // Info: (20260716 - Tzuhan) 經防護執行器呼叫，未帶 timeoutMs 或 taskKey 時行為與原裸呼叫相同
-    const result = await this.invokeGuarded(
-      () => model.generateContent(parts, requestOptions),
-      {
-        timeoutMs: options?.timeoutMs,
-        taskKey: options?.taskKey,
-        modelName,
-      },
-    );
-    const response = await result.response;
+    const response = await this.invokeGuarded(exec, {
+      timeoutMs: options?.timeoutMs,
+      taskKey: options?.taskKey,
+      modelName,
+    });
 
     // Info: (20260730 - Tzuhan) 截斷偵測:thinking 模型的思考 token 與輸出共用 maxOutputTokens,
     // Info: (20260730 - Tzuhan) 額度被思考吃光時 finishReason 為 MAX_TOKENS,回傳的 JSON 必然殘缺。
     // Info: (20260730 - Tzuhan) 在此明確拋出可辨識的錯誤,而非讓呼叫端誤判為「模型輸出無效」。
-    const finishReason = response.candidates?.[0]?.finishReason;
+    const finishReason = response.finishReason;
     if (finishReason === FinishReason.MAX_TOKENS) {
       const usage = response.usageMetadata;
       /**
@@ -869,24 +939,41 @@ ${outlineCatalog}${langInstruction}`;
     // Info: (20260825 - Emily) #6707 帳本事實包(見 buildCarbonPersonaInstruction 的註解)
     ledgerFacts?: IContextFact[],
   ): Promise<ICarbonChatStructuredReply> {
-    const genAI = await this.ensureClient();
-    const model = genAI.getGenerativeModel({
-      model: this.modelName,
-      systemInstruction: this.buildCarbonPersonaInstruction(
-        currentStep,
-        language,
-        ledgerFacts,
-      ),
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseSchema: CARBON_CHAT_REPLY_SCHEMA,
-      },
-    });
+    const systemInstruction = this.buildCarbonPersonaInstruction(
+      currentStep,
+      language,
+      ledgerFacts,
+    );
+    const generationConfig: GenerationConfig = {
+      responseMimeType: "application/json",
+      responseSchema: CARBON_CHAT_REPLY_SCHEMA,
+    };
 
     const contents = history.map((msg) => ({
       role: msg.role,
       parts: [{ text: msg.text }],
     }));
+
+    let exec: () => Promise<ILlmRawResult>;
+    const aihub = this.resolveAihub();
+    if (aihub) {
+      exec = () =>
+        aihub.generate({
+          model: this.modelName,
+          systemInstruction,
+          contents,
+          generationConfig,
+        });
+    } else {
+      const genAI = await this.ensureClient();
+      const model = genAI.getGenerativeModel({
+        model: this.modelName,
+        systemInstruction,
+        generationConfig,
+      });
+      exec = async () =>
+        fromGeminiResult(await model.generateContent({ contents }));
+    }
 
     /**
      * Info: (20260826 - Emily) #6707 出口守門的合法集合第二來源:使用者自己說過的數字
@@ -900,17 +987,14 @@ ${outlineCatalog}${langInstruction}`;
       .map((message) => message.text);
 
     // Info: (20260716 - Tzuhan) 同步聊天路徑，45秒逾時 + 用量記錄(#6515)
-    const response = await this.invokeGuarded(
-      () => model.generateContent({ contents }),
-      {
-        timeoutMs: LLM_SYNC_TIMEOUT_MS,
-        taskKey,
-        modelName: this.modelName,
-      },
-    );
-    const raw = response.response.text();
+    const response = await this.invokeGuarded(exec, {
+      timeoutMs: LLM_SYNC_TIMEOUT_MS,
+      taskKey,
+      modelName: this.modelName,
+    });
+    const raw = response.text();
     // Info: (20260813 - Luphia) 用量與解析結果無關：即使 JSON 解析失敗降級，這一輪的 tokens 一樣付了
-    const usage = toLlmUsage(response.response.usageMetadata);
+    const usage = toLlmUsage(response.usageMetadata);
 
     // Info: (20260714 - Tzuhan) 永不直接採信 LLM 輸出，JSON + Zod 護欄；解析失敗降級為純文字回覆(不中斷對話)
     try {
@@ -1058,6 +1142,12 @@ ${outlineCatalog}${langInstruction}`;
   }
 
   async countTokens(text: string): Promise<number> {
+    /**
+     * Info: (20261217 - Luphia) AIHub 沒有通用的 token 計數端點（只有 Anthropic 專用的 count_tokens），
+     * 回 0 與原本「計數失敗」的行為一致。唯一呼叫端是 mission executor 的執行紀錄，不影響計費：
+     * 計費的用量來自每次呼叫回應裡的 usage（invokeGuarded → recordLlmUsage）。
+     */
+    if (this.resolveAihub()) return 0;
     try {
       const genAI = await this.ensureClient();
       const model = genAI.getGenerativeModel({ model: this.modelName });

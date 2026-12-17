@@ -58,6 +58,19 @@ export default async function RootLayout({
     redirect("/admin/setup");
   }
 
+  /**
+   * Info: (20261217 - Luphia) 託管部署沒有精靈，也沒有「設定完成後重開機」這一步：
+   * /admin/setup 與 /admin/reboot 都直接回首頁，而不是停在倒數重開機的畫面。
+   */
+  const { isManagedDeployment } = await import("@/lib/config/deploy_mode");
+  if (
+    isManagedDeployment() &&
+    (currentUrl.includes("/admin/setup") ||
+      currentUrl.includes("/admin/reboot"))
+  ) {
+    redirect("/");
+  }
+
   // Info: (20260118 - Luphia) once valid, never setup again
   if (envIsValid && currentUrl.includes("/admin/setup")) {
     redirect("/admin/reboot");

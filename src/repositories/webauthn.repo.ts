@@ -2,6 +2,7 @@ import { User, Prisma, Role } from "@/generated";
 import { prisma } from "@/lib/prisma";
 import { IUser } from "@/interfaces/user";
 import { addressLookupForms } from "@/lib/team/address_identity";
+import { MANAGED_FIRST_ADMIN_LOCK_KEY } from "@/constants/deploy_mode";
 
 export interface IWebAuthnRepository {
   findUserByCredentialId(credentialId: string): Promise<IUser | null>;
@@ -43,6 +44,7 @@ export interface IWebAuthnRepository {
     imageUrl?: string;
   }): Promise<IUser>;
   clearSuperAdmins(): Promise<void>;
+  promoteToSuperAdminIfNoneExists(userId: string): Promise<boolean>;
 }
 
 class WebAuthnRepository implements IWebAuthnRepository {
@@ -281,6 +283,31 @@ class WebAuthnRepository implements IWebAuthnRepository {
     });
 
     return this.transformUserToIUser(user);
+  }
+
+  /**
+   * Info: (20261217 - Luphia) 託管部署的「第一位使用者即 SUPER_ADMIN」。
+   *
+   * 「查有沒有 SUPER_ADMIN → 沒有就升級」若分兩步做，兩個人同時註冊時兩邊都會查到「沒有」，
+   * 結果出現兩位 SUPER_ADMIN。這裡在同一個交易內先取 advisory lock，把所有競爭者排成一列：
+   * 第二個人拿到鎖時，第一個人的升級已提交，`count` 一定看得到。
+   * 回傳是否真的升級了（已有 SUPER_ADMIN 時回 false，角色不變）。
+   */
+  public async promoteToSuperAdminIfNoneExists(
+    userId: string,
+  ): Promise<boolean> {
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${MANAGED_FIRST_ADMIN_LOCK_KEY}::bigint)`;
+      const existing = await tx.user.count({
+        where: { role: Role.SUPER_ADMIN },
+      });
+      if (existing > 0) return false;
+      await tx.user.update({
+        where: { id: userId },
+        data: { role: Role.SUPER_ADMIN },
+      });
+      return true;
+    });
   }
 
   public async clearSuperAdmins(): Promise<void> {

@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import path from "path";
 import dotenv from "dotenv";
 import { verifyAuthentication } from "@/lib/auth/fido2_server";
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 
 // Info: (20260412 - Luphia) Verifies .env SUPER_ADMIN_SIGNATURE FIDO2 integrity
 export type EnvValidationResult =
@@ -19,6 +20,16 @@ export interface IEnvValidationResultDetailed {
 }
 
 export async function validateEnvDetailed(): Promise<IEnvValidationResultDetailed> {
+  /**
+   * Info: (20261217 - Luphia) 託管部署（Caloud）沒有 `.env`，設定由平台以環境變數注入，
+   * 也沒有人能在首次啟動時走部署精靈，因此視為已初始化。
+   * 效果：proxy 與 layout 不再導向 /admin/setup，精靈 API 一律回「已初始化」而拒絕執行。
+   * `.env` 的簽章檢查在這個形態下沒有對象；設定的信任來源是平台的秘密變數（只寫不讀、加密保存）。
+   */
+  if (isManagedDeployment()) {
+    return { status: "COMPLETE", missingKeys: [], envData: {} };
+  }
+
   try {
     const examplePath = path.join(process.cwd(), ".env.example");
     const envPath = path.join(process.cwd(), ".env");

@@ -25,6 +25,8 @@ import {
 import { IUser } from "@/interfaces/user";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
 import { deriveAccountAddress } from "@/lib/auth/account_address";
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
+import { logger } from "@/lib/utils/logger";
 
 interface ILoginResult {
   dewt: string;
@@ -255,6 +257,20 @@ class WebAuthnService {
       name: params.name,
       imageUrl: DEFAULT_PASSKEY_AVATAR_URL,
     });
+
+    /**
+     * Info: (20261217 - Luphia) 託管部署沒有部署精靈可以指定管理員，改用 Caloud 本身的規則：
+     * 第一位以 passkey 註冊的人成為 SUPER_ADMIN。只看 passkey 註冊（不含 Google 等第三方登入），
+     * 因為 SUPER_ADMIN 之後要用 passkey 簽署設定；之後註冊的人維持一般角色。
+     */
+    if (isManagedDeployment()) {
+      const promoted = await this.repo.promoteToSuperAdminIfNoneExists(user.id);
+      if (promoted) {
+        logger.info("[WebAuthn] first passkey user promoted to SUPER_ADMIN", {
+          address: user.address,
+        });
+      }
+    }
 
     return { address: user.address, name: user.name };
   }

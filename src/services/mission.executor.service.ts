@@ -1,6 +1,11 @@
 import fs from "fs/promises";
 import path from "path";
 import { ENV_PATH, loadEnvConfig } from "@/services/env.service";
+import {
+  isManagedDeployment,
+  readProcessEnvConfig,
+} from "@/lib/config/deploy_mode";
+import { resolveAihubConfig } from "@/lib/llm/aihub_config";
 import { ChatService } from "@/services/chat.service";
 import { EsgGenerationSource, CountryCode } from "@/constants/enums";
 import { CurrencyCode } from "@/constants/exchange_rate";
@@ -46,7 +51,13 @@ export async function processNext() {
    * `NODE_ENV`),所以那條路在這個節點上幾乎永遠是空的 —— 留著只會讓
    * 「到底讀到哪一份」變成要試才知道。
    */
-  const nodeEnv = await loadEnvConfig(ENV_PATH);
+  /**
+   * Info: (20261217 - Luphia) 託管部署（Caloud）沒有 `.env` 檔，平台把設定以環境變數交給容器，
+   * 那份環境變數就是這個節點的單一來源；同樣不查資料庫，隔離不變。
+   */
+  const nodeEnv = isManagedDeployment()
+    ? readProcessEnvConfig()
+    : await loadEnvConfig(ENV_PATH);
   const missionDirBase = nodeEnv.MISSION_DIR || "missions";
   const missionDirPath = path.join(process.cwd(), missionDirBase);
 
@@ -61,7 +72,9 @@ export async function processNext() {
    * 沒有金鑰時 `allowSystemSettings: false` 會讓它直接拋錯,而不是悄悄去查資料庫。
    */
   const apiKey = nodeEnv.GEMINI_API_KEY;
-  if (!apiKey) {
+  // Info: (20261217 - Luphia) AIHub 金鑰與 Gemini 金鑰同源（這個節點的環境），有設定時優先使用 AIHub
+  const aihub = resolveAihubConfig(nodeEnv);
+  if (!apiKey && !aihub) {
     console.warn(
       "[MissionExecutor] No LLM API key in this node's environment. Missions that need the LLM will fail loudly; /admin/settings does not reach this node.",
     );
@@ -79,7 +92,10 @@ export async function processNext() {
    * key-missing 錯誤 —— 那筆任務照既有的重試/`giveup` 機制記為失敗,
    * 而其餘任務照跑。fail fast 的位置是「真正用得到它的地方」。
    */
-  const chatService = new ChatService(apiKey, { allowSystemSettings: false });
+  const chatService = new ChatService(apiKey, {
+    allowSystemSettings: false,
+    aihub,
+  });
 
   try {
     const folders = await fs.readdir(missionDirPath, { withFileTypes: true });

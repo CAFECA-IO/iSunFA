@@ -1,6 +1,10 @@
 import fs from "fs";
 import path from "path";
 import { parse } from "dotenv";
+import {
+  isManagedDeployment,
+  readProcessEnvConfig,
+} from "@/lib/config/deploy_mode";
 
 export const ROOT_PATH = process.cwd();
 export const ENV_PATH = path.join(/*turbopackIgnore: true*/ ROOT_PATH, ".env");
@@ -57,6 +61,11 @@ export async function loadEnvConfig(
 
 // Info: (20260414 - Luphia) 取得優先的環境變數設定 (先讀取 .env.setup，若無則讀取 .env)
 export async function getPriorityEnvConfig(): Promise<Record<string, string>> {
+  // Info: (20261217 - Luphia) 託管部署沒有 .env / .env.setup，設定全部在環境變數裡
+  if (isManagedDeployment()) {
+    return readProcessEnvConfig();
+  }
+
   const targetPath = fs.existsSync(ENV_SETUP_PATH)
     ? ENV_SETUP_PATH
     : fs.existsSync(ENV_PATH)

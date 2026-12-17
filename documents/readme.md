@@ -159,6 +159,8 @@ _追蹤重大架構變更背後的歷史脈絡與取捨：_
 
 - **[系統部署與維運白皮書 (Admin Setup Whitepaper)](architecture/admin_setup_whitepaper.md)**
   > 包含架構總覽、基礎設施與節點驗證、鏈上資產與合約部署、資料與超級管理員身分簽發、環境封裝與鎖定。
+- **[Caloud 部署（託管模式）](architecture/caloud_deployment.md)**
+  > `ISUNFA_DEPLOY_MODE=caloud`：不開部署精靈、設定由環境變數注入、第一位 passkey 註冊者為 SUPER_ADMIN、模型改經 AIHub。
 
 ### 💼 業務領域與法律政策
 

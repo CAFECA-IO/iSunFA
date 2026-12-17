@@ -1,0 +1,21 @@
+# Info: (20261217 - Luphia) 建置映像時不帶進去的檔案（本機 docker build 用；Caloud 的 checkout 本來就沒有這些）
+.git
+node_modules
+.next
+.swc
+.env*
+data
+reports
+missions
+issues
+logs
+downloads
+cache
+artifacts
+typechain-types
+forge_out
+.lancedb_data
+coverage
+*.tsbuildinfo
+.DS_Store
+.claude
