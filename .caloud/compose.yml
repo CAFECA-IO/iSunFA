@@ -15,8 +15,10 @@ services:
     expose:
       - "80"
     depends_on:
-      - app
-      - chatroom
+      app:
+        condition: service_healthy
+      chatroom:
+        condition: service_started
 
   app:
     build:
@@ -28,6 +30,11 @@ services:
         NEXT_PUBLIC_MAPTILER_KEY: ${NEXT_PUBLIC_MAPTILER_KEY:-}
     expose:
       - "3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', {redirect:'manual'}).then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 24
     environment:
       ISUNFA_DEPLOY_MODE: caloud
       PORT: "3000"
