@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback, ReactNode } from "react";
+import { ManagedDeploymentContext } from "@/contexts/managed_deployment";
+import { useContext, useEffect, useState, useCallback, ReactNode } from "react";
 import {
   Server,
   Database,
@@ -35,6 +36,7 @@ interface ISystemStatus {
 
 export default function AdminDashboardPage() {
   const { t } = useTranslation();
+  const managed = useContext(ManagedDeploymentContext);
   const [status, setStatus] = useState<ISystemStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [restartingContainer, setRestartingContainer] = useState<string | null>(
@@ -100,7 +102,9 @@ export default function AdminDashboardPage() {
         setStatus(res.payload);
       }
     } catch (e: unknown) {
-      if (e instanceof ApiError) {
+      if (managed) {
+        setStatus(null);
+      } else if (e instanceof ApiError) {
         if (
           e.data &&
           typeof e.data === "object" &&
@@ -140,7 +144,7 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [managed]);
 
   const executeRestart = async (serviceName: string) => {
     setRestartingContainer(serviceName);
@@ -182,6 +186,73 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     fetchStatus();
   }, [fetchStatus]);
+
+  if (managed) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+        <AdminPageHeader
+          icon={LayoutDashboard}
+          title={t("admin_dashboard.managed_title")}
+          subtitle={t("admin_dashboard.managed_description")}
+          rightNode={
+            <button
+              type="button"
+              disabled={loading}
+              onClick={fetchStatus}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-50"
+            >
+              {t("admin_dashboard.refresh")}
+            </button>
+          }
+        />
+        <div
+          className="grid gap-4 sm:grid-cols-2"
+          aria-live="polite"
+          aria-busy={loading}
+        >
+          {status ? (
+            (["database", "storage"] as const).map((key) => {
+              const Icon = key === "database" ? Database : HardDrive;
+              const healthy = status[key] === SYSTEM_STATUS.HEALTHY;
+              const label = healthy
+                ? "healthy"
+                : status[key] === SYSTEM_STATUS.UNCONFIGURED
+                  ? "unconfigured"
+                  : "unhealthy";
+              return (
+                <div
+                  key={key}
+                  className="rounded-xl border border-slate-200 bg-white p-5"
+                >
+                  <h2 className="flex items-center gap-2 font-semibold">
+                    <Icon className="h-5 w-5" />
+                    {t(`admin_dashboard.${key}`)}
+                  </h2>
+                  <p
+                    className={
+                      healthy ? "mt-3 text-emerald-600" : "mt-3 text-red-600"
+                    }
+                  >
+                    {t(`admin_dashboard.${label}`)}
+                  </p>
+                </div>
+              );
+            })
+          ) : (
+            <p>{loading ? "…" : t("admin_dashboard.unavailable")}</p>
+          )}
+        </div>
+        {status && (
+          <time
+            className="block text-sm text-slate-500"
+            dateTime={status.timestamp}
+          >
+            {new Date(status.timestamp).toLocaleString()}
+          </time>
+        )}
+      </div>
+    );
+  }
 
   const mapContainerIcon = (name: string) => {
     if (name.includes("postgres")) return Database;

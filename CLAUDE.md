@@ -48,6 +48,7 @@
 
 - **保護 `develop` 分支純潔**：發 MR 前必須先 pull / rebase 最新 `develop` 並在本地解完衝突，嚴禁用 stale code 覆蓋。
 - 所有開發都在 `feature/` 或 `epic/` 分支進行。
+- **版號 `x.y.z+n`**：每支併入 `develop` 的 PR 用 `npm run version` 把 `n` 加 1（先掃 remote branch 確認未被佔用）。Release 時自 `develop` 開 `release/vX.Y.Z`、版號改為 `X.Y.Z`，`--no-ff` 合入 `main` 並打 tag `vX.Y.Z`，再合回 `develop`；**合回後 `z+1`、`n` 歸零**（發布 `1.0.0` → `develop` 為 `1.0.1+0`）。詳見 `documents/engineering_guidelines/coding_guidelines.md` §4。
 
 ## 6. 防禦性編程（Fail Fast）
 

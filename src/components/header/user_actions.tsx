@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useState, useEffect } from "react";
+import { ManagedDeploymentContext } from "@/contexts/managed_deployment";
+import { Fragment, useContext, useState, useEffect } from "react";
 import Link from "next/link";
 import {
   Popover,
@@ -12,6 +13,7 @@ import { User, ChevronDown, X, Book, QrCode } from "lucide-react";
 import {
   MODULES,
   ADMIN_MODULES,
+  ADMIN_SETTINGS_KEY,
   SYSTEM_MODULES,
   PUBLIC_MODULES,
   getModuleI18nKey,
@@ -38,6 +40,7 @@ import { useFeatureFlags } from "@/hooks/use_feature_flags";
 import { isModuleVisible } from "@/lib/feature_flag";
 
 export default function UserActions() {
+  const managed = useContext(ManagedDeploymentContext);
   const { user, logout, refreshAuth } = useAuth();
   const { t } = useTranslation();
   const featureFlags = useFeatureFlags();
@@ -121,7 +124,9 @@ export default function UserActions() {
   const renderModulesMenuItems = (close: () => void) => {
     const publicModuleKeys = new Set(PUBLIC_MODULES.map((m) => m.key));
     const modulesToDisplay = isAdmin
-      ? ADMIN_MODULES
+      ? ADMIN_MODULES.filter(
+          (item) => !managed || item.key !== ADMIN_SETTINGS_KEY,
+        )
       : MODULES.filter(
           (m) => m.basic !== false && !publicModuleKeys.has(m.key),
         );
@@ -440,7 +445,9 @@ export default function UserActions() {
                   {/* Info: (20260423 - Julian) Bottom System Actions */}
                   <div>
                     <h3 className="text-text-muted mb-2 px-1 text-xs font-semibold tracking-wider uppercase md:mb-3 md:px-2">
-                      {t("sidebar.system")}
+                      {managed && isAdmin
+                        ? t("admin_dashboard.account")
+                        : t("sidebar.system")}
                     </h3>
                     <div className="grid grid-cols-4 gap-3 md:gap-2">
                       {renderSystemMenuItems(close)}

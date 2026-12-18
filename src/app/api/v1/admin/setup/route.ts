@@ -1,8 +1,10 @@
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
 import { promises as fs } from "fs";
 import path from "path";
 import { jsonOk, jsonFail } from "@/lib/utils/response";
 export async function POST(request: Request) {
+  if (isManagedDeployment()) return jsonFail(API_ERRORS.AUTH_PERMISSION_DENIED);
   try {
     const body = await request.json();
     const envExamplePath = path.join(process.cwd(), ".env.example");

@@ -22,6 +22,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # package-lock.json 在 .gitignore 裡，Caloud 的 checkout 沒有它，所以用 npm install 而非 npm ci。
 # postinstall 會執行 prisma generate（需要 prisma/schema.prisma 與 prisma.config.ts）。
 COPY package.json ./
+COPY vendor/xlsx-0.20.3.tgz ./vendor/
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 RUN npm install --no-audit --no-fund
@@ -37,7 +38,7 @@ ARG NEXT_PUBLIC_GA_MEASUREMENT_ID
 ARG NEXT_PUBLIC_MAPTILER_KEY
 
 # Info: (20261217 - Luphia) 不跑 `npm run build`：那支會先跑 lint，Caloud 的驗證階段已另外跑 lint
-RUN NEXT_PUBLIC_APP_URL="${NEXT_PUBLIC_APP_URL:-${CALOUD_ORIGIN:-http://localhost:3000}}" \
+RUN NODE_OPTIONS=--max-old-space-size=6144 NEXT_PUBLIC_APP_URL="${NEXT_PUBLIC_APP_URL:-${CALOUD_ORIGIN:-http://localhost:3000}}" \
     npx next build
 
 ENV NODE_ENV=production \
