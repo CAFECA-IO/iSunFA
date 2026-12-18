@@ -1,4 +1,14 @@
 export const adminDashboard = {
+  account: "アカウント",
+  managed_title: "アプリの稼働状況",
+  managed_description:
+    "データベースとファイルストレージの状態です。デプロイ、コンテナ、環境変数は Caloud で管理します。",
+  database: "データベース",
+  storage: "ファイルストレージ",
+  healthy: "正常",
+  unhealthy: "異常",
+  unconfigured: "未設定",
+  unavailable: "稼働状況を取得できません",
   title: "System Architecture & Containers",
   subtitle: "Real-time infrastructure health and docker daemon statistics",
   refresh: "Refresh",

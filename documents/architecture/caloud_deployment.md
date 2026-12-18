@@ -79,7 +79,11 @@ AIHub 的 402（額度不足）訊息含 `insufficient_quota`，會被 `isLlmQuo
 ## 5. 設定與簽章
 
 託管模式下沒有 `SUPER_ADMIN_PUB_X/Y/CRED_ID` 這組信任根，系統設定（`system_setting`）停在 EMPTY 狀態，一律讀環境變數——也就是 Caloud 的秘密變數。
-要改設定，請改 Caloud 的環境變數並重新部署。`/admin/settings` 的簽章寫入需要信任根，在這個模式下不可用。
+在 Caloud 管理容器、部署和環境變數。修改環境變數後需重新部署。託管版不提供本機 Docker 操作、設定簽章或補發主密鑰，舊的 `/admin/settings` 書籤會導向 `/admin/dashboard`。使用者、訂單、點數及帳務仍在 iSunFA 管理。
+
+託管版以平台注入的 `CALOUD_ENV=production` 選擇正式環境及 OEN 正式端點。其他值或缺少此變數會使用測試環境。請勿為了移除測試提示而改動登入網址。
+
+`/api/v1/admin/system_healthy` 在託管版檢查資料庫查詢及儲存服務 HTTP 回應，回傳 `payload.healthy`。Docker 顯示 `MANAGED`，不查詢宿主機。健康檢查不涵蓋實際檔案寫入或外部整合。
 
 ## 6. 驗證（`.caloud/verify.yml`）
 

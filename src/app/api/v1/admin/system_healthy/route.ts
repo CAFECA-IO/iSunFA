@@ -1,9 +1,11 @@
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { jsonOk } from "@/lib/utils/response";
 import { dbRepo } from "@/repositories/db.repo";
 import { SYSTEM_STATUS } from "@/constants/status";
 import { dockerService } from "@/services/docker.service";
 
 export async function GET() {
+  const managed = isManagedDeployment();
   const status = {
     database: SYSTEM_STATUS.CHECKING as string,
     storage: SYSTEM_STATUS.CHECKING as string,
@@ -31,14 +33,12 @@ export async function GET() {
     allHealthy = false;
   } else {
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-      await fetch(storageDomain, {
-        method: "GET",
-        signal: controller.signal,
+      const response = await fetch(storageDomain, {
+        signal: AbortSignal.timeout(5000),
+        cache: "no-store",
       });
-      clearTimeout(timeoutId);
+      await response.body?.cancel();
+      if (!response.ok) throw new Error(`Storage HTTP ${response.status}`);
 
       status.storage = SYSTEM_STATUS.HEALTHY;
     } catch (error) {
@@ -46,6 +46,14 @@ export async function GET() {
       console.error("[HealthCheck] Storage error:", error);
       allHealthy = false;
     }
+  }
+
+  // Caloud owns the container runtime. Only application dependencies affect readiness.
+  if (managed) {
+    return jsonOk(
+      { ...status, docker: "MANAGED", containers: [], healthy: allHealthy },
+      allHealthy ? "System is healthy" : "System is degraded",
+    );
   }
 
   // Info: (20260419 - Luphia) 4. Check Docker Containers

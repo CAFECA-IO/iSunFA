@@ -1,4 +1,14 @@
 export const adminDashboard = {
+  account: "账号",
+  managed_title: "应用服务状态",
+  managed_description:
+    "数据库和文件存储的实时检查结果。请在 Caloud 管理部署、容器和环境变量。",
+  database: "数据库",
+  storage: "文件存储",
+  healthy: "正常",
+  unhealthy: "异常",
+  unconfigured: "未配置",
+  unavailable: "无法获取服务状态",
   title: "系統架構與容器管理",
   subtitle: "即時基礎設施健康狀況與 Docker 常駐程式統計",
   refresh: "重新整理",
