@@ -13,6 +13,7 @@ import { User, ChevronDown, X, Book, QrCode } from "lucide-react";
 import {
   MODULES,
   ADMIN_MODULES,
+  ADMIN_SETTINGS_KEY,
   SYSTEM_MODULES,
   PUBLIC_MODULES,
   getModuleI18nKey,
@@ -123,7 +124,9 @@ export default function UserActions() {
   const renderModulesMenuItems = (close: () => void) => {
     const publicModuleKeys = new Set(PUBLIC_MODULES.map((m) => m.key));
     const modulesToDisplay = isAdmin
-      ? ADMIN_MODULES.filter((item) => !managed || item.key !== "settings")
+      ? ADMIN_MODULES.filter(
+          (item) => !managed || item.key !== ADMIN_SETTINGS_KEY,
+        )
       : MODULES.filter(
           (m) => m.basic !== false && !publicModuleKeys.has(m.key),
         );

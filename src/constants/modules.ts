@@ -80,6 +80,8 @@ export const PUBLIC_MODULES: IModuleItem[] = [
   { key: "business_monitor", icon: Activity, basic: true, nav: true },
 ];
 
+export const ADMIN_SETTINGS_KEY = "settings";
+
 export const ADMIN_MODULES: IModuleItem[] = [
   { key: "dashboard", icon: LayoutDashboard, basic: true },
   { key: "mission_board", icon: Target, basic: true },
@@ -92,7 +94,7 @@ export const ADMIN_MODULES: IModuleItem[] = [
   { key: "pdf_tool", icon: FileText, basic: true },
   { key: "carbon_emission_database", icon: Database, basic: true },
   // Info: (20260809 - Luphia) 系統設定：資料庫保管、需 SUPER_ADMIN passkey 簽章才能修改
-  { key: "settings", icon: SlidersHorizontal, basic: true },
+  { key: ADMIN_SETTINGS_KEY, icon: SlidersHorizontal, basic: true },
 ];
 
 export const SYSTEM_MODULES = [
