@@ -37,6 +37,8 @@ services:
       retries: 24
     environment:
       ISUNFA_DEPLOY_MODE: caloud
+      # Info: (20261218 - Codex) 一次性移交指定網址的管理權，格式見 documents/architecture/caloud_deployment.md
+      CALOUD_ADMIN_TRANSFER: ${CALOUD_ADMIN_TRANSFER:-}
       PORT: "3000"
       DATABASE_URL: postgresql://isunfa:${CALOUD_DB_PASSWORD}@postgres:5432/isunfa?schema=public
       POSTGRES_HOST: postgres

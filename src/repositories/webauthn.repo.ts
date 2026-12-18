@@ -43,6 +43,7 @@ export interface IWebAuthnRepository {
     name?: string;
     imageUrl?: string;
   }): Promise<IUser>;
+  transferManagedAdmin(user: IUser, origin: string): Promise<boolean>;
   clearSuperAdmins(): Promise<void>;
   promoteToSuperAdminIfNoneExists(userId: string): Promise<boolean>;
 }
@@ -305,6 +306,49 @@ class WebAuthnRepository implements IWebAuthnRepository {
       await tx.user.update({
         where: { id: userId },
         data: { role: Role.SUPER_ADMIN },
+      });
+      return true;
+    });
+  }
+
+  // Info: (20261218 - Codex) 與首位管理者共用交易鎖，移交失敗時回滾兩個角色與紀錄。
+  public async transferManagedAdmin(
+    user: IUser,
+    origin: string,
+  ): Promise<boolean> {
+    const { credentialId } = user;
+    if (!credentialId) return false;
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${MANAGED_FIRST_ADMIN_LOCK_KEY}::bigint)`;
+      const recipientAddress = user.address;
+      const consumed = await tx.managedAdminTransfer.findUnique({
+        where: { recipientAddress },
+      });
+      if (consumed) return false;
+
+      const admins = await tx.user.findMany({
+        where: { role: Role.SUPER_ADMIN },
+        select: { id: true, address: true },
+      });
+      if (admins.length !== 1 || admins[0].id === user.id) return false;
+
+      await tx.user.update({
+        where: { id: admins[0].id, role: Role.SUPER_ADMIN },
+        data: { role: Role.USER },
+      });
+      await tx.user.update({
+        where: {
+          id: user.id,
+          address: recipientAddress,
+          credentialId,
+          pubKeyX: user.pubKeyX,
+          pubKeyY: user.pubKeyY,
+          role: Role.USER,
+        },
+        data: { role: Role.SUPER_ADMIN },
+      });
+      await tx.managedAdminTransfer.create({
+        data: { recipientAddress, previousAddress: admins[0].address, origin },
       });
       return true;
     });
