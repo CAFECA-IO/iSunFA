@@ -33,4 +33,5 @@ sleep 5
 # Info: (20260412 - Luphia) Start SwarmStorage
 echo "Starting SwarmStorage..."
 cd /swarm-storage
-npm run swarm
+# The Dockerfile already built Next.js. Avoid rebuilding under runtime limits.
+exec ./node_modules/.bin/next start -p 10014
