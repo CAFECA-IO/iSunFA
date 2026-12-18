@@ -118,6 +118,7 @@ export const PAYMENT_PROVIDER = {
 } as const;
 
 export const SYSTEM_STATUS = {
+  MANAGED: "MANAGED",
   HEALTHY: "HEALTHY",
   UNHEALTHY: "UNHEALTHY",
   CHECKING: "CHECKING",

@@ -37,7 +37,7 @@ ARG NEXT_PUBLIC_GA_MEASUREMENT_ID
 ARG NEXT_PUBLIC_MAPTILER_KEY
 
 # Info: (20261217 - Luphia) 不跑 `npm run build`：那支會先跑 lint，Caloud 的驗證階段已另外跑 lint
-RUN NEXT_PUBLIC_APP_URL="${NEXT_PUBLIC_APP_URL:-${CALOUD_ORIGIN:-http://localhost:3000}}" \
+RUN NODE_OPTIONS=--max-old-space-size=6144 NEXT_PUBLIC_APP_URL="${NEXT_PUBLIC_APP_URL:-${CALOUD_ORIGIN:-http://localhost:3000}}" \
     npx next build
 
 ENV NODE_ENV=production \

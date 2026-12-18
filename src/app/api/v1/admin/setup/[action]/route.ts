@@ -1,3 +1,5 @@
+import { SETUP_COMPLETE_ACTION } from "@/constants/deploy_mode";
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
 import { NextRequest } from "next/server";
 import { jsonOk, jsonFail } from "@/lib/utils/response";
@@ -25,6 +27,10 @@ export async function POST(
 ) {
   try {
     const { action } = await params;
+    if (isManagedDeployment()) {
+      if (action === SETUP_COMPLETE_ACTION) return jsonOk(true);
+      return jsonFail(API_ERRORS.FO_SYSTEM_INITIALIZED_ALREADY);
+    }
 
     // Info: (20260413 - Luphia) 1. Validate if the action exists in our service
     if (!(action in SetupService)) {
@@ -41,7 +47,7 @@ export async function POST(
      * 它們原本也在這份豁免清單上——也就是系統初始化完成後仍可被任何人觸發部署。
      */
     if (
-      action !== "isSystemSetupComplete" &&
+      action !== SETUP_COMPLETE_ACTION &&
       action !== "getSuperAdminTaskStatus"
     ) {
       const isComplete = await validateEnv();
