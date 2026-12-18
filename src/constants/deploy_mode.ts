@@ -25,3 +25,6 @@ export const DEPLOY_MODE_ENV_KEY = "ISUNFA_DEPLOY_MODE";
  * 任意固定的 64-bit 整數即可，只要全系統不與其他 advisory lock 撞號。
  */
 export const MANAGED_FIRST_ADMIN_LOCK_KEY = 7_201_612_170_001;
+
+export const CALOUD_PRODUCTION = "production";
+export const SETUP_COMPLETE_ACTION = "isSystemSetupComplete";
