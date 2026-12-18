@@ -22,6 +22,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # package-lock.json 在 .gitignore 裡，Caloud 的 checkout 沒有它，所以用 npm install 而非 npm ci。
 # postinstall 會執行 prisma generate（需要 prisma/schema.prisma 與 prisma.config.ts）。
 COPY package.json ./
+COPY vendor/xlsx-0.20.3.tgz ./vendor/
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 RUN npm install --no-audit --no-fund
