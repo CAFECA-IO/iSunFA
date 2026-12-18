@@ -50,6 +50,17 @@
    - `CALOUD_GEN_CENTRIFUGO_API_KEY`、`CALOUD_GEN_CENTRIFUGO_HMAC_SECRET`、`CALOUD_DB_PASSWORD`。
 4. 按「部署」。完成後**立即**開啟網址並以 passkey 註冊：第一位註冊者成為 SUPER_ADMIN。
 
+### 更換主要網域後移交最高管理權
+
+舊網域的 Passkey 可能無法在新網域使用。保留原資料庫與部署金鑰，切勿清空帳號或重置首位管理者。以下操作適用於已有一位最高管理者的 Caloud 專案。
+
+1. 在 Caloud 切換主要網址。若設過 `NEXT_PUBLIC_APP_URL`，請同步修改或清除舊值，然後重新部署。使用完整 HTTPS 來源，不帶路徑或結尾斜線。
+2. 接任者在新網址以 Passkey 註冊新帳號，登入後從個人選單的地址 QR Code 取得完整的 `0x` 帳號地址。此時仍為一般使用者。
+3. Caloud 專案管理者向接任者核對完整地址，在專案環境變數設定 `CALOUD_ADMIN_TRANSFER`，值為 `https://新網域|完整帳號地址`。例如 `https://books.example.org|0x0123456789abcdef0123456789abcdef01234567`。請用實際網址及地址取代範例，大小寫須完全一致。重新部署讓設定生效。
+4. 接任者在指定網址登出，再用剛註冊的 Passkey 登入並完成裝置驗證。確認能進入管理後台後，專案管理者移除該變數並重新部署。未移交前可移除變數並重新部署以取消。
+
+移交會在同一筆交易中將舊管理者降為一般使用者，並授予新帳號 `SUPER_ADMIN`。團隊、帳本、餘額與資料所有權仍屬原帳號。每個接任地址只能使用一次，完成後移除設定不會撤銷移交。若未生效，請核對新網址、帳號地址、是否使用 Passkey 及資料庫中是否恰有一位最高管理者。
+
 ## 4. 模型：AIHub
 
 所有 LLM 呼叫原本就統一經過 `ChatService`（`src/services/chat.service.ts`），呼叫端以 Gemini 的形狀描述請求。
