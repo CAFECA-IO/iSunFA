@@ -1,4 +1,5 @@
-import xlsx from "xlsx";
+import { readFile } from "node:fs/promises";
+import * as xlsx from "xlsx";
 import { Prisma } from "@/generated";
 import { prisma } from "@/lib/prisma";
 import path from "path";
@@ -33,7 +34,7 @@ export async function seedEsgCoefficients() {
   );
 
   // Info: (20260515 - Julian) 讀取 ods 檔案並轉換為 JSON
-  const workbook = xlsx.readFile(filePath);
+  const workbook = xlsx.read(await readFile(filePath), { type: "buffer" });
   const coefficientsToInsert: Prisma.CoefficientCreateManyInput[] = [];
 
   for (const sheetName of workbook.SheetNames) {
