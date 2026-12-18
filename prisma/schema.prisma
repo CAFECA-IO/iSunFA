@@ -33,6 +33,16 @@ enum TeamRole {
   VIEWER
 }
 
+// Info: (20261218 - Codex) 每個新帳號只可接手一次。保留歷史快照，避免舊部署重播移交。
+model ManagedAdminTransfer {
+  recipientAddress String   @id @map("recipient_address")
+  previousAddress  String   @map("previous_address")
+  origin           String
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@map("managed_admin_transfer")
+}
+
 model User {
   id String @id @default(uuid())
 
