@@ -1,3 +1,4 @@
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { NextRequest } from "next/server";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
 import { logger } from "@/lib/utils/logger";
@@ -15,6 +16,7 @@ import { systemSettingService } from "@/services/system_setting.service";
  * 因此不需要伺服器端暫存區，也就沒有「未簽章的設定殘留在 DB」的風險。
  */
 export async function POST(request: NextRequest) {
+  if (isManagedDeployment()) return jsonFail(API_ERRORS.AUTH_PERMISSION_DENIED);
   try {
     await requireSuperAdmin(request);
 

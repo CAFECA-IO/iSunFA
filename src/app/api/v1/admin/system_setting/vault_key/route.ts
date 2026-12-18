@@ -1,3 +1,4 @@
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { NextRequest } from "next/server";
 import type { AuthenticationJSON } from "@passwordless-id/webauthn/dist/esm/types";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
@@ -22,6 +23,7 @@ import { restartService } from "@/services/setup.state.service";
  * body: { authentication }
  */
 export async function POST(request: NextRequest) {
+  if (isManagedDeployment()) return jsonFail(API_ERRORS.AUTH_PERMISSION_DENIED);
   try {
     await requireSuperAdmin(request);
 

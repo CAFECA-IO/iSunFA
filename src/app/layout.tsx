@@ -8,6 +8,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import "@/app/globals.css";
 import { I18nProvider } from "@/i18n/i18n_context";
+import { DeploymentProvider } from "@/contexts/managed_deployment";
 import { AuthProvider } from "@/contexts/auth_context";
 import SessionExpiredNotice from "@/components/auth/session_expired_notice";
 import { AiContextProvider } from "@/contexts/ai_context";
@@ -63,8 +64,9 @@ export default async function RootLayout({
    * /admin/setup 與 /admin/reboot 都直接回首頁，而不是停在倒數重開機的畫面。
    */
   const { isManagedDeployment } = await import("@/lib/config/deploy_mode");
+  const managed = isManagedDeployment();
   if (
-    isManagedDeployment() &&
+    managed &&
     (currentUrl.includes("/admin/setup") ||
       currentUrl.includes("/admin/reboot"))
   ) {
@@ -100,17 +102,19 @@ export default async function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} bg-surface-base text-text-primary antialiased`}
       >
         <GoogleAnalytics gaId={gaId} />
-        <I18nProvider>
-          {!isProduction() && <TestingEnvBanner />}
-          <AuthProvider>
-            {/* Info: (20260814 - Luphia) 登入過期的全域提示：401 不再無聲 */}
-            <SessionExpiredNotice />
-            <AiContextProvider>
-              {children}
-              <CookieConsent privacyPolicyContent={privacyPolicyContent} />
-            </AiContextProvider>
-          </AuthProvider>
-        </I18nProvider>
+        <DeploymentProvider value={managed}>
+          <I18nProvider>
+            {!isProduction() && <TestingEnvBanner />}
+            <AuthProvider>
+              {/* Info: (20260814 - Luphia) 登入過期的全域提示：401 不再無聲 */}
+              <SessionExpiredNotice />
+              <AiContextProvider>
+                {children}
+                <CookieConsent privacyPolicyContent={privacyPolicyContent} />
+              </AiContextProvider>
+            </AuthProvider>
+          </I18nProvider>
+        </DeploymentProvider>
       </body>
     </html>
   );

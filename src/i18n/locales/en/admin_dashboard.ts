@@ -1,4 +1,14 @@
 export const adminDashboard = {
+  account: "Account",
+  managed_title: "Application health",
+  managed_description:
+    "Live checks for the database and file storage. Manage deployments, containers and environment variables in Caloud.",
+  database: "Database",
+  storage: "File storage",
+  healthy: "Healthy",
+  unhealthy: "Unhealthy",
+  unconfigured: "Not configured",
+  unavailable: "Unable to retrieve service status",
   title: "System Architecture & Containers",
   subtitle: "Real-time infrastructure health and docker daemon statistics",
   refresh: "Refresh",

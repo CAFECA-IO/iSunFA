@@ -1,9 +1,13 @@
+import { CALOUD_PRODUCTION } from "@/constants/deploy_mode";
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { MonthEnum } from "@/constants/month";
 import { MoneyUtil, MoneyValue } from "@/lib/utils/money";
 
 export const isProduction = () => {
-  const result = process.env.NEXT_PUBLIC_APP_URL?.includes("isunfa.com");
-  return result;
+  // Info: (20261218 - Codex) 只有平台明確標記的正式環境才能使用正式金流，避免 staging 沿用正式網域時誤判。
+  if (isManagedDeployment())
+    return process.env.CALOUD_ENV === CALOUD_PRODUCTION;
+  return process.env.NEXT_PUBLIC_APP_URL?.includes("isunfa.com") ?? false;
 };
 
 export function randomPassword(length: number = 32): string {
