@@ -130,6 +130,11 @@ Repository 可以持有 `$transaction` 的**回呼形式**（`$transaction(async
    嚴禁開發者使用較舊的改動（Stale Code）強行覆蓋 `develop` 分支的更新。在發起 Merge Request 之前，**必須**先 Pull 或 Rebase 最新的 `develop`，並在本地端解決所有衝突。
 2. **功能分支獨立 (Feature Branching)**：
    所有的開發都必須在 `feature/` 或 `epic/` 分支進行。
+3. **版號規則 `x.y.z+n` (Versioning)**：
+   - **合併 PR**：每一支併入 `develop` 的 PR 都把建置號 `n` 加 1（`npm run version`，即 `scripts/bump_version.ts`）。bump 前先掃 remote branch，確認該版號未被其他分支佔用（見 `code_review_checklist.md` §6.2）。
+   - **Release 流程**：自 `develop` 開 `release/vX.Y.Z`，在 release 分支上把版號改為不帶建置號的 `X.Y.Z`；以 `--no-ff` 合入 `main` 並在合併 commit 上打 tag `vX.Y.Z`，再把 release 分支合回 `develop`。
+   - **Release 之後 `z+1`、`n` 歸零**：合回 `develop` 後，版號立即改為 `X.Y.(Z+1)+0`，之後每支 PR 從 `+1` 重新計算。例：發布 `1.0.0` → `develop` 為 `1.0.1+0`，下一支 PR 為 `1.0.1+1`。
+   - 跳 major / minor 是產品決定，只在 release 分支上設定；合回 `develop` 後一樣是 `z+1`、`n` 歸零。反例：`1.0.0` 發布後把 `develop` 寫成 `1.1.0+268`（沿用舊建置號、改動 minor）是錯的。
 
 ---
 
