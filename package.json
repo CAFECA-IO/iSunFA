@@ -1,6 +1,6 @@
 {
   "name": "isunfa",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "engines": {
@@ -72,7 +72,7 @@
     "marked": "^18.0.9",
     "md-to-pdf": "^5.2.5",
     "mermaid": "^11.13.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "node-cron": "^4.2.1",
     "nodemailer": "^10.0.1",
     "p-limit": "^7.3.0",
@@ -88,10 +88,11 @@
     "react-usestateref": "^2.0.0",
     "recharts": "^3.6.0",
     "remark-gfm": "^4.0.1",
-    "sharp": "^0.35.1",
+    "sharp": "^0.35.6",
     "swr": "^2.4.1",
     "viem": "^2.52.2",
-    "xlsx": "^0.18.5"
+    "xlsx": "file:vendor/xlsx-0.20.3.tgz",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "^16.1.1",
@@ -107,7 +108,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-check-file": "^3.3.1",
     "eslint-plugin-jsx-a11y": "^6.10.2",
@@ -133,10 +134,28 @@
     ]
   },
   "overrides": {
-    "glob": "^13.0.6",
-    "test-exclude": {
-      "glob": "^13.0.6"
+    "css-what@6": "^8.1.0",
+    "@prisma/config": {
+      "effect": "^3.22.6"
     },
+    "glob": "^15.0.8",
+    "mermaid": {
+      "katex": "^0.19.1"
+    },
+    "test-exclude": {
+      "minimatch": "^11.0.18"
+    },
+    "@tailwindcss/typography": {
+      "postcss-selector-parser": "^6.1.6"
+    },
+    "@huggingface/transformers": {
+      "sharp": "$sharp"
+    },
+    "onnxruntime-node": {
+      "tar": "^8.1.9"
+    },
+    "ws@8": "^8.23.3",
+    "zod": "$zod",
     "inflight": "npm:lru-cache@^11.0.0",
     "eslint-plugin-react": {
       "eslint": "$eslint"
