@@ -3,11 +3,11 @@
 test:
   image: node:24-bookworm
   setup: npm install --no-audit --no-fund
-  command: npm run typecheck && npx jest --passWithNoTests
+  command: NODE_OPTIONS=--max-old-space-size=6144 npm run typecheck && npx jest --runInBand --passWithNoTests
 
 lint:
   setup: npm install --no-audit --no-fund
-  command: npm run lint
+  command: NODE_OPTIONS=--max-old-space-size=6144 npm run lint
 
 # Info: (20261217 - Luphia) 煙霧測試：首頁經 web（nginx）→ app，回 5xx 即未通過
 smoke: [/]
