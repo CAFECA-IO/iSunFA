@@ -26,6 +26,8 @@ import { IUser } from "@/interfaces/user";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
 import { deriveAccountAddress } from "@/lib/auth/account_address";
 import { isManagedDeployment } from "@/lib/config/deploy_mode";
+import { Role } from "@/constants/role";
+import { managedTransferOrigin } from "@/lib/auth/managed_transfer";
 import { logger } from "@/lib/utils/logger";
 
 interface ILoginResult {
@@ -322,8 +324,9 @@ class WebAuthnService {
       transports: [],
     };
 
+    let verified;
     try {
-      await verifyAuthentication(
+      verified = await verifyAuthentication(
         authenticationData,
         credential,
         expectedChallenge,
@@ -335,6 +338,19 @@ class WebAuthnService {
         message: "Invalid signature",
         status: ApiCode.UNAUTHORIZED,
       });
+    }
+
+    // Info: (20261218 - Codex) 僅登入驗簽完成後接受移交，第三方代簽或未確認 UV 的驗證結果不能升權。
+    if (
+      user.role === Role.USER &&
+      "userVerified" in verified &&
+      verified.userVerified
+    ) {
+      const origin = managedTransferOrigin(user, authenticationData);
+      if (origin && (await this.repo.transferManagedAdmin(user, origin))) {
+        user.role = Role.SUPER_ADMIN;
+        logger.info("[WebAuthn] managed administrator transferred", { origin });
+      }
     }
 
     // Info: (20260105 - Tzuhan) 5. 簽發 DeWT
