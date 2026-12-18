@@ -4,6 +4,8 @@ import { webAuthnRepo } from "@/repositories/webauthn.repo";
 import { logger } from "@/lib/utils/logger";
 import { AppError } from "@/lib/utils/error";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
+import { Role } from "@/constants/role";
 import { IUser } from "@/interfaces/user";
 
 const origin = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -133,6 +135,8 @@ export const getIdentityFromDeWT = async (
   // Info: (20260124 - Tzuhan) 4. 重組 User 物件 (Fallback)
   // Info: (20260124 - Tzuhan) 只要簽名驗證通過 (步驟 1)，這裡的資料就是可信的
   if (!payload.sub || !payload.address) return null;
+  // Info: (20261218 - Codex) 移交後舊 token 不得在資料庫離線時恢復管理權。
+  if (isManagedDeployment() && payload.role === Role.SUPER_ADMIN) return null;
   const result = {
     id: payload.sub as string,
     address: payload.address as string,
