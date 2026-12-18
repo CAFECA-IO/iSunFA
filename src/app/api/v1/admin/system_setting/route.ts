@@ -1,3 +1,4 @@
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { NextRequest } from "next/server";
 import type { AuthenticationJSON } from "@passwordless-id/webauthn/dist/esm/types";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
@@ -34,6 +35,7 @@ function failFrom(error: unknown) {
  * GET /api/v1/admin/system_setting
  */
 export async function GET(request: NextRequest) {
+  if (isManagedDeployment()) return jsonFail(API_ERRORS.AUTH_PERMISSION_DENIED);
   try {
     await requireAdmin(request);
 
@@ -61,6 +63,7 @@ export async function GET(request: NextRequest) {
  * 因此簽章綁定的是實際要寫進 DB 的內容，而不只是「同意執行一次操作」。
  */
 export async function POST(request: NextRequest) {
+  if (isManagedDeployment()) return jsonFail(API_ERRORS.AUTH_PERMISSION_DENIED);
   try {
     await requireSuperAdmin(request);
 

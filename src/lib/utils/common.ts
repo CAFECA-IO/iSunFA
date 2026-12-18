@@ -1,9 +1,12 @@
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { MonthEnum } from "@/constants/month";
 import { MoneyUtil, MoneyValue } from "@/lib/utils/money";
 
 export const isProduction = () => {
-  const result = process.env.NEXT_PUBLIC_APP_URL?.includes("isunfa.com");
-  return result;
+  // A managed production deployment can use a platform or custom hostname.
+  // Never select live payment endpoints for staging, previews or unknown environments.
+  if (isManagedDeployment()) return process.env.CALOUD_ENV === "production";
+  return process.env.NEXT_PUBLIC_APP_URL?.includes("isunfa.com") ?? false;
 };
 
 export function randomPassword(length: number = 32): string {

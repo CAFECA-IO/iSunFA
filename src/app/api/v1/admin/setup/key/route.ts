@@ -1,7 +1,9 @@
+import { isManagedDeployment } from "@/lib/config/deploy_mode";
 import { API_ERRORS } from "@/lib/utils/error_dictionary";
 import { generateKeyPair, exportPKCS8 } from "jose";
 import { jsonOk, jsonFail } from "@/lib/utils/response";
 export async function GET() {
+  if (isManagedDeployment()) return jsonFail(API_ERRORS.AUTH_PERMISSION_DENIED);
   try {
     const { privateKey } = await generateKeyPair("ES256", {
       extractable: true,
