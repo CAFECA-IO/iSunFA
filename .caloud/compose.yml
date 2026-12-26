@@ -31,12 +31,13 @@ services:
     expose:
       - "3000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/', {redirect:'manual'}).then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/admin/system_healthy', {redirect:'error'}).then(r => r.ok ? r.json() : null).then(data => process.exit(data?.payload?.healthy === true ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
-      timeout: 4s
+      timeout: 8s
       retries: 24
     environment:
       ISUNFA_DEPLOY_MODE: caloud
+      ISUNFA_SKIP_DB_PUSH: "true"
       # Info: (20261218 - Codex) 一次性移交指定網址的管理權，格式見 documents/architecture/caloud_deployment.md
       CALOUD_ADMIN_TRANSFER: ${CALOUD_ADMIN_TRANSFER:-}
       PORT: "3000"

@@ -18,7 +18,8 @@ import { CarbonReportPdfRequestSchema } from "@/validators";
  * 逾時的表現是「下載沒有反應」,與失敗完全同形。
  */
 export const runtime = "nodejs";
-export const maxDuration = 120;
+// Info: (20261226 - Luphia) Vercel Hobby 的函式執行時間上限為 60 秒。
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   const sessionUser = await getIdentityFromDeWT(

@@ -1,16 +1,22 @@
-# Info: (20261217 - Luphia) Caloud 驗證與發布前任務（說明見 documents/deployment/caloud.md）
+# Info: (20261217 - Luphia) Caloud 驗證與發布前任務（說明見 documents/architecture/caloud_deployment.md）
 
 test:
-  image: node:24-bookworm
-  setup: npm install --no-audit --no-fund
+  image: node:24.22.1-bookworm-slim
+  setup: >-
+    export PUPPETEER_SKIP_DOWNLOAD=true PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium &&
+    apt-get update -qq &&
+    apt-get install -y --no-install-recommends chromium fonts-noto-cjk openssl git &&
+    chromium --version &&
+    npm install --prefer-offline --no-audit --no-fund
   command: NODE_OPTIONS=--max-old-space-size=6144 npm run typecheck && npx jest --runInBand --passWithNoTests
 
 lint:
-  setup: npm install --no-audit --no-fund
+  image: node:24.22.1-bookworm
+  setup: PUPPETEER_SKIP_DOWNLOAD=true npm install --prefer-offline --no-audit --no-fund
   command: NODE_OPTIONS=--max-old-space-size=6144 npm run lint
 
 # Info: (20261217 - Luphia) 煙霧測試：首頁經 web（nginx）→ app，回 5xx 即未通過
-smoke: [/]
+smoke: [/, /api/v1/admin/system_healthy]
 
 # Info: (20261217 - Luphia) 切換前同步 schema；會丟資料的變更在這裡失敗，舊版本繼續服務
 release:
