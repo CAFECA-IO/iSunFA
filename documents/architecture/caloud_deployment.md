@@ -10,7 +10,7 @@
 | 設定來源 | `.env`，由精靈產生、SUPER_ADMIN passkey 簽章 | 環境變數，由 Caloud 的秘密變數注入；容器內沒有 `.env` |
 | 首次啟動 | 強制進 `/admin/setup` | 不開精靈；`/admin/setup`、`/admin/reboot` 直接回首頁，精靈 API 回「已初始化」 |
 | SUPER_ADMIN | 精靈第 4 步以 passkey 建立 | **第一位以 passkey 註冊的人**（與 Caloud 本身相同的規則，交易內以 advisory lock 序列化，不會出現兩位） |
-| 資料庫 schema | 精靈執行 `prisma db push --accept-data-loss` | 容器啟動與發布前任務執行 `prisma db push`（**不**接受資料遺失；會丟資料的變更讓部署失敗、舊版繼續服務） |
+| 資料庫 schema | 精靈執行 `prisma db push --accept-data-loss` | 由發布前任務執行 `prisma db push`（**不**接受資料遺失；會丟資料的變更讓部署失敗、舊版繼續服務） |
 | 模型 | Google Gemini 直連（`GEMINI_API_KEY`） | [AIHub](https://aihub.caloud.tw)（`AIHUB_API_KEY`），OpenAI 相容介面 |
 | DeWT 私鑰 | 精靈產生 PEM 寫入 `.env` | 由 `CALOUD_GEN_DEWT_KEY_SEED` 決定性導出（`scripts/caloud/derive_dewt_key.mjs`） |
 
@@ -98,11 +98,15 @@ AIHub 的 402（額度不足）訊息含 `insufficient_quota`，會被 `isLlmQuo
 
 ## 6. 驗證（`.caloud/verify.yml`）
 
-- test：`npm run typecheck && npx jest`（node:24-bookworm，不需要資料庫）
+- test：`npm run typecheck && npx jest`（node:24.22.1-bookworm-slim，安裝 Chromium 與中文字型，不需要資料庫）
 - lint：`npm run lint`
-- smoke：`/`
+- smoke：`/`、`/api/v1/admin/system_healthy`
 - release：`npx prisma db push`（在 `app` 服務執行）
 
 ## 7. 資源
 
 Caloud 預設每個服務 1 GB 記憶體、1 核。`app` 同時跑 Next.js、worker 與 puppeteer，實際用量請以第一次部署後的監控為準；不夠時請 Admin 調高專案上限，再在 compose 為 `app` 宣告 `mem_limit`。
+
+## 8. Caloud 首次發布驗收
+
+發布前任務執行一次 Prisma schema 同步，常駐 app 跳過重複同步。健康檢查要求 system_healthy 的 payload.healthy 為 true。測試使用與 GitHub CI 一致的 Debian Chromium 與中文字型，lint 省略瀏覽器下載。套件下載優先取用專案快取。映像由 postinstall 依 schema 產生 Prisma Client，排除本機 src/generated，避免覆蓋容器內的型別。
