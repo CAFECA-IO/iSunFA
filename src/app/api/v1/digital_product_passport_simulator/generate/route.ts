@@ -5,7 +5,8 @@ import { GenerateDppSchema } from "@/validators/dpp.validator";
 import { DppSimulatorService } from "@/services/dpp_simulator.service";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 300;
+// Info: (20261226 - Luphia) Vercel Hobby 的函式執行時間上限為 60 秒。
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   try {
